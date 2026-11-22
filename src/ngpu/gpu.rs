@@ -1,0 +1,244 @@
+pub mod adapter;
+pub mod color;
+pub mod device;
+pub mod queue;
+pub mod render_pipeline;
+pub mod shader;
+pub mod texture;
+
+use adapter::*;
+use color::*;
+use device::*;
+use napi::bindgen_prelude::ClassInstance;
+use napi_derive::napi;
+use queue::*;
+use render_pipeline::*;
+use shader::*;
+use std::sync::Arc;
+use texture::*;
+
+#[napi(js_name = "GPU")]
+pub struct GPU {
+    #[napi(skip)]
+    pub instance: wgpu::Instance,
+}
+
+#[napi]
+impl GPU {
+    #[napi(constructor)]
+    pub fn new() -> anyhow::Result<GPU> {
+        let instance = wgpu::Instance::new(wgpu::InstanceDescriptor {
+            backends: wgpu::Backends::PRIMARY,
+            flags: Default::default(),
+            memory_budget_thresholds: Default::default(),
+            backend_options: Default::default(),
+            display: None,
+        });
+
+        Ok(GPU { instance })
+    }
+
+    #[napi]
+    pub async fn request_adapter(&self) -> anyhow::Result<GPUAdapter> {
+        let adapter = self
+            .instance
+            .request_adapter(&wgpu::RequestAdapterOptions {
+                power_preference: wgpu::PowerPreference::default(),
+                compatible_surface: None,
+                force_fallback_adapter: false,
+                apply_limit_buckets: true,
+            })
+            .await
+            .map(Arc::new)
+            .map(GPUAdapter)?;
+
+        Ok(adapter)
+    }
+
+    #[napi]
+    pub fn get_preferred_canvas_format(&self) -> String {
+        #[cfg(not(target_os = "macos"))]
+        return "rgba8unorm".to_string();
+
+        #[cfg(target_os = "macos")]
+        return "bgra8unorm".to_string();
+    }
+}
+
+#[napi(js_name = "GPUCommandEncoder")]
+pub struct GPUCommandEncoder(Option<wgpu::CommandEncoder>);
+
+#[napi]
+impl GPUCommandEncoder {
+    #[napi]
+    pub fn begin_render_pass(
+        &'static mut self,
+        descriptor: GPURenderPassDescriptor,
+    ) -> anyhow::Result<GPURenderPassEncoder> {
+        let mut color_attachments = vec![];
+        for c in &descriptor.color_attachments {
+            let clear_color = match &c.clear_value {
+                Some(value) => match &value.0 {
+                    napi::Either::A(c) => wgpu::Color {
+                        r: c.r,
+                        g: c.g,
+                        b: c.b,
+                        a: c.a,
+                    },
+                    napi::Either::B(v) => wgpu::Color {
+                        r: v[0],
+                        g: v[1],
+                        b: v[2],
+                        a: v[3],
+                    },
+                },
+                None => wgpu::Color {
+                    r: 0.0,
+                    g: 0.0,
+                    b: 0.0,
+                    a: 0.0,
+                },
+            };
+
+            let load = match c.load_op.as_str() {
+                "clear" => wgpu::LoadOp::Clear(clear_color),
+                "load" => wgpu::LoadOp::Load,
+                _ => anyhow::bail!("Invalid load operation"),
+            };
+
+            let store = match c.store_op.as_str() {
+                "store" => wgpu::StoreOp::Store,
+                "discard" => wgpu::StoreOp::Discard,
+                _ => anyhow::bail!("Invalid store operation"),
+            };
+
+            let c = wgpu::RenderPassColorAttachment {
+                view: &c.view.as_ref().0,
+                resolve_target: c.resolve_target.as_ref().map(|target| &target.0),
+                depth_slice: None,
+                ops: wgpu::Operations { load, store },
+            };
+            color_attachments.push(Some(c));
+        }
+
+        let descriptor = wgpu::RenderPassDescriptor {
+            label: Some("Render Pass"),
+            color_attachments: &color_attachments,
+            depth_stencil_attachment: None,
+            occlusion_query_set: None,
+            timestamp_writes: None,
+            multiview_mask: None,
+        };
+
+        let command_encoder = self.0.as_mut().unwrap();
+        let render_pass = command_encoder.begin_render_pass(&descriptor);
+
+        Ok(GPURenderPassEncoder {
+            render_pass: Some(render_pass),
+        })
+    }
+
+    #[napi]
+    pub fn clear_buffer() {}
+
+    #[napi]
+    pub fn copy_buffer_to_buffer() {}
+
+    #[napi]
+    pub fn copy_buffer_to_texture() {}
+
+    #[napi]
+    pub fn copy_texture_to_texture() {}
+
+    #[napi]
+    pub fn copy_texture_to_buffer() {}
+
+    #[napi]
+    pub fn finish(&mut self) -> anyhow::Result<GPUCommandBuffer> {
+        let command_buffer = self.0.take().unwrap().finish();
+        Ok(GPUCommandBuffer(Some(command_buffer)))
+    }
+}
+
+#[napi(js_name = "GPUCommandBuffer")]
+pub struct GPUCommandBuffer(Option<wgpu::CommandBuffer>);
+
+#[napi(object, js_name = "GPURenderPassDescriptor")]
+pub struct GPURenderPassDescriptor {
+    pub label: Option<String>,
+    pub color_attachments: Vec<GPURenderPassColorAttachment>,
+    // pub depth_stencil_attachment: Option<wgpu::RenderPassDepthStencilAttachment>,
+    // pub timestamp_writes: Option<wgpu::RenderPassTimestampWrites>,
+    // pub occlusion_query_set: Option<wgpu::QuerySet>,
+}
+
+#[napi(object, js_name = "GPURenderPassColorAttachment")]
+pub struct GPURenderPassColorAttachment {
+    pub label: Option<String>,
+    pub view: ClassInstance<'static, GPUTextureView>,
+    pub load_op: String,
+    pub store_op: String,
+    pub clear_value: Option<GPUColor>,
+    pub resolve_target: Option<ClassInstance<'static, GPUTextureView>>,
+}
+
+#[napi(js_name = "GPURenderPassEncoder")]
+pub struct GPURenderPassEncoder {
+    render_pass: Option<wgpu::RenderPass<'static>>,
+}
+
+#[napi]
+impl GPURenderPassEncoder {
+    #[napi]
+    pub fn set_pipeline(&mut self, pipeline: &GPURenderPipeline) {
+        let render_pass = self.render_pass.as_mut().unwrap();
+        render_pass.set_pipeline(&pipeline.0);
+    }
+
+    #[napi]
+    pub fn draw(
+        &mut self,
+        vertex_count: u32,
+        instance_count: Option<u32>,
+        first_vertex: Option<u32>,
+        first_instance: Option<u32>,
+    ) {
+        let first_vertex = first_vertex.unwrap_or(0);
+        let first_instance = first_instance.unwrap_or(0);
+        let instance_count = instance_count.unwrap_or(1);
+        let vertices = first_vertex..vertex_count;
+        let instances = first_instance..instance_count;
+
+        let render_pass = self.render_pass.as_mut().unwrap();
+        render_pass.draw(vertices, instances);
+    }
+
+    #[napi]
+    pub fn draw_indexed() {}
+
+    #[napi]
+    pub fn draw_indirect() {}
+
+    #[napi]
+    pub fn draw_indexed_indirect() {}
+
+    #[napi]
+    pub fn set_index_buffer() {}
+
+    #[napi]
+    pub fn set_vertex_buffer() {}
+
+    #[napi]
+    pub fn set_stencil_reference() {}
+
+    #[napi]
+    pub fn set_bind_group() {}
+
+    #[napi]
+    pub fn dispatch_work_groups() {}
+
+    #[napi]
+    pub fn end(&mut self) {
+        self.render_pass.take();
+    }
+}
