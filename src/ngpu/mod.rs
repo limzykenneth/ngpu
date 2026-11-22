@@ -282,7 +282,11 @@ impl GPU {
 
     #[napi]
     pub fn get_preferred_canvas_format(&self) -> String {
-        "rgba8unorm".to_string()
+        #[cfg(not(target_os = "macos"))]
+        return "rgba8unorm".to_string();
+
+        #[cfg(target_os = "macos")]
+        return "bgra8unorm".to_string();
     }
 }
 
