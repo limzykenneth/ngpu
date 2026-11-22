@@ -367,7 +367,29 @@ impl GPUDevice {
             None
         };
         let multisample = wgpu::MultisampleState::default();
-        let primitive = wgpu::PrimitiveState::default();
+        let primitive = if let Some(primitive) = &descriptor.primitive {
+            wgpu::PrimitiveState {
+                cull_mode: None,
+                front_face: wgpu::FrontFace::Ccw,
+                strip_index_format: None,
+                topology: match &primitive.topology {
+                    Some(topology) => match topology.as_str() {
+                        "line-list" => wgpu::PrimitiveTopology::LineList,
+                        "line-strip" => wgpu::PrimitiveTopology::LineStrip,
+                        "point-list" => wgpu::PrimitiveTopology::PointList,
+                        "triangle-list" => wgpu::PrimitiveTopology::TriangleList,
+                        "triangle-strip" => wgpu::PrimitiveTopology::TriangleStrip,
+                        _ => anyhow::bail!("Invalid topology"),
+                    },
+                    None => wgpu::PrimitiveTopology::TriangleList,
+                },
+                unclipped_depth: false,
+                polygon_mode: wgpu::PolygonMode::Fill,
+                conservative: false,
+            }
+        } else {
+            wgpu::PrimitiveState::default()
+        };
         let descriptor = wgpu::RenderPipelineDescriptor {
             label,
             layout,
@@ -574,6 +596,12 @@ pub struct GPURenderPipelineDescriptor {
     pub layout: Option<ClassInstance<'static, GPUPipelineLayout>>,
     pub vertex: GPUVertexState,
     pub fragment: Option<GPUFragmentState>,
+    pub primitive: Option<GPUPrimitiveState>,
+}
+
+#[napi(object, js_name = "GPUPrimitiveState")]
+pub struct GPUPrimitiveState {
+    pub topology: Option<String>,
 }
 
 #[napi(object, js_name = "GPUVertexState")]
