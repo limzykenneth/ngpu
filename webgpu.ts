@@ -37,12 +37,12 @@ async function createWebGPU({ navigator, canvas }: { navigator: Navigator; canva
   const device = await adapter?.requestDevice();
   if (!device) return;
 
-  // const presentationFormat = navigator.gpu.getPreferredCanvasFormat();
+  const presentationFormat = navigator.gpu.getPreferredCanvasFormat();
 
   const context = canvas.getContext("webgpu");
   context.configure({
     device,
-    // format: presentationFormat,
+    format: presentationFormat,
   });
 
   const shaderCode = await fs.readFile("./src/shader.wgsl", { encoding: "utf8" });
@@ -65,7 +65,7 @@ async function createWebGPU({ navigator, canvas }: { navigator: Navigator; canva
       entryPoint: "fs_main",
       targets: [
         {
-          format: "rgba8unorm",
+          format: presentationFormat,
         },
       ],
     },

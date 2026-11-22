@@ -152,6 +152,7 @@ impl ApplicationHandler for Canvas {
 #[napi(object)]
 pub struct ContextConfigureOptions {
     pub device: ClassInstance<'static, GPUDevice>,
+    pub format: String,
 }
 
 #[napi]
@@ -178,7 +179,7 @@ impl Context {
             &self.device.clone().as_ref().unwrap().device,
             &wgpu::SurfaceConfiguration {
                 usage: wgpu::TextureUsages::RENDER_ATTACHMENT,
-                format: wgpu::TextureFormat::Rgba8UnormSrgb,
+                format: serde_plain::from_str(&options.format).unwrap(),
                 width: 600,
                 height: 400,
                 present_mode: wgpu::PresentMode::AutoNoVsync,
@@ -280,7 +281,7 @@ impl GPU {
     }
 
     #[napi]
-    pub fn get_preferred_canvas_format() -> String {
+    pub fn get_preferred_canvas_format(&self) -> String {
         "rgba8unorm".to_string()
     }
 }
@@ -352,8 +353,8 @@ impl GPUDevice {
         };
         let mut fragment_targets = vec![];
         let fragment = if let Some(fragment) = &descriptor.fragment {
-            for _ in &fragment.targets {
-                let format: wgpu::TextureFormat = wgpu::TextureFormat::Rgba8UnormSrgb;
+            for t in &fragment.targets {
+                let format: wgpu::TextureFormat = serde_plain::from_str(&t.format)?;
                 let target = wgpu::ColorTargetState::from(format);
                 fragment_targets.push(Some(target));
             }
