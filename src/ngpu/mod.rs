@@ -87,8 +87,16 @@ impl Canvas {
                 .create_surface(self.window.as_mut().unwrap().clone())
                 .unwrap(),
         );
-        // TODO: get actual value here
-        gpu.preferred_format = Some("bgra8unorm".to_string());
+        let adapter = pollster::block_on(gpu
+            .instance
+            .request_adapter(&wgpu::RequestAdapterOptions {
+                power_preference: wgpu::PowerPreference::default(),
+                compatible_surface: Some(&surface),
+                force_fallback_adapter: false,
+                apply_limit_buckets: true,
+            }))?;
+        let capabilities = surface.get_capabilities(&adapter);
+        gpu.preferred_format = capabilities.formats.first().and_then(|f| serde_plain::to_string(f).ok());
         let context = Context::new(surface).into_reference(*env)?;
         self.context = Some(context.clone(*env)?);
 
@@ -290,7 +298,7 @@ impl GPU {
     pub fn get_preferred_canvas_format(&self) -> String {
         return self.preferred_format
             .clone()
-            .unwrap_or_else(|| "bgra8unorm".to_string());
+            .unwrap_or_else(|| "rgba8unorm".to_string());
     }
 }
 
