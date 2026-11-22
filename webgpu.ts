@@ -75,7 +75,6 @@ async function createWebGPU({ navigator, canvas }: { navigator: Navigator; canva
   });
 
   frame();
-  // canvas.run();
 
   function frame() {
     if (!device) return;
@@ -92,7 +91,7 @@ async function createWebGPU({ navigator, canvas }: { navigator: Navigator; canva
         colorAttachments: [
           {
             view: textureView,
-            // clearValue: [0, 0, 0, 0], // Clear to transparent
+            clearValue: [0.1, 0.2, 0.3, 1.0],
             loadOp: "clear",
             storeOp: "store",
           },

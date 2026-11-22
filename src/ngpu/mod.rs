@@ -450,23 +450,50 @@ impl GPUCommandEncoder {
     ) -> anyhow::Result<GPURenderPassEncoder> {
         let mut color_attachments = vec![];
         for c in &descriptor.color_attachments {
-            // let c = wgpu::RenderPassColorAttachment::try_from(c)?;
+            let clear_color = match &c.clear_value {
+                Some(value) => match &value.0 {
+                    napi::Either::A(c) => wgpu::Color {
+                        r: c.r,
+                        g: c.g,
+                        b: c.b,
+                        a: c.a,
+                    },
+                    napi::Either::B(v) => wgpu::Color {
+                        r: v[0],
+                        g: v[1],
+                        b: v[2],
+                        a: v[3],
+                    },
+                },
+                None => wgpu::Color {
+                    r: 0.0,
+                    g: 0.0,
+                    b: 0.0,
+                    a: 0.0,
+                },
+            };
+
+            let load = match c.load_op.as_str() {
+                "clear" => wgpu::LoadOp::Clear(clear_color),
+                "load" => wgpu::LoadOp::Load,
+                _ => anyhow::bail!("Invalid load operation"),
+            };
+
+            let store = match c.store_op.as_str() {
+                "store" => wgpu::StoreOp::Store,
+                "discard" => wgpu::StoreOp::Discard,
+                _ => anyhow::bail!("Invalid store operation"),
+            };
+
             let c = wgpu::RenderPassColorAttachment {
                 view: &c.view.as_ref().0,
                 resolve_target: c.resolve_target.as_ref().map(|target| &target.0),
                 depth_slice: None,
-                ops: wgpu::Operations {
-                    load: wgpu::LoadOp::Clear(wgpu::Color {
-                        r: 0.1,
-                        g: 0.2,
-                        b: 0.3,
-                        a: 1.0,
-                    }),
-                    store: wgpu::StoreOp::Store,
-                },
+                ops: wgpu::Operations { load, store },
             };
             color_attachments.push(Some(c));
         }
+
         let descriptor = wgpu::RenderPassDescriptor {
             label: Some("Render Pass"),
             color_attachments: &color_attachments,
@@ -485,6 +512,21 @@ impl GPUCommandEncoder {
     }
 
     #[napi]
+    pub fn clear_buffer() {}
+
+    #[napi]
+    pub fn copy_buffer_to_buffer() {}
+
+    #[napi]
+    pub fn copy_buffer_to_texture() {}
+
+    #[napi]
+    pub fn copy_texture_to_texture() {}
+
+    #[napi]
+    pub fn copy_texture_to_buffer() {}
+
+    #[napi]
     pub fn finish(&mut self) -> anyhow::Result<GPUCommandBuffer> {
         let command_buffer = self.0.take().unwrap().finish();
         Ok(GPUCommandBuffer(Some(command_buffer)))
@@ -498,49 +540,25 @@ pub struct GPUCommandBuffer(Option<wgpu::CommandBuffer>);
 pub struct GPURenderPassDescriptor {
     pub label: Option<String>,
     pub color_attachments: Vec<GPURenderPassColorAttachment>,
+    // pub depth_stencil_attachment: Option<wgpu::RenderPassDepthStencilAttachment>,
+    // pub timestamp_writes: Option<wgpu::RenderPassTimestampWrites>,
+    // pub occlusion_query_set: Option<wgpu::QuerySet>,
 }
 
 #[napi(object, js_name = "GPURenderPassColorAttachment")]
 pub struct GPURenderPassColorAttachment {
     pub label: Option<String>,
     pub view: ClassInstance<'static, GPUTextureView>,
-    pub load_op: Option<String>,
+    pub load_op: String,
     pub store_op: String,
-    pub clear_value: Option<ClassInstance<'static, GPUColor>>,
+    pub clear_value: Option<GPUColor>,
     pub resolve_target: Option<ClassInstance<'static, GPUTextureView>>,
 }
-
-// impl TryFrom<&GPURenderPassColorAttachment> for wgpu::RenderPassColorAttachment<'static> {
-//     type Error = napi::Error;
-//
-//     fn try_from(that: &GPURenderPassColorAttachment) -> anyhow::Result<Self> {
-//         // let clear_value = that.clear_value.map(wgpu::Color::from).unwrap_or_default();
-//         // let load = match that.load_op.as_deref().unwrap_or_default() {
-//         //     "" | "load" => wgpu::LoadOp::Load,
-//         //     "clear" => wgpu::LoadOp::Clear(clear_value),
-//         //     _ => return Err(into_napi_error("bad load op")),
-//         // };
-//         Ok(Self {
-//             view: &that.view.0,
-//             resolve_target: that.resolve_target.map(|view| &view.0),
-//             depth_slice: None,
-//             ops: wgpu::Operations {
-//                 load: wgpu::LoadOp::Clear(wgpu::Color {
-//                     r: 0.1,
-//                     g: 0.2,
-//                     b: 0.3,
-//                     a: 1.0,
-//                 }),
-//                 store: wgpu::StoreOp::Store,
-//             },
-//         })
-//     }
-// }
 
 #[napi(js_name = "GPUTextureView")]
 pub struct GPUTextureView(wgpu::TextureView);
 
-#[napi(js_name = "GPUColor")]
+#[napi(js_name = "GPUColor", transparent)]
 pub struct GPUColor(napi::Either<GPUColorDict, Vec<f64>>);
 
 #[napi(object, js_name = "GPUColorDict")]
@@ -581,6 +599,30 @@ impl GPURenderPassEncoder {
         let render_pass = self.render_pass.as_mut().unwrap();
         render_pass.draw(vertices, instances);
     }
+
+    #[napi]
+    pub fn draw_indexed() {}
+
+    #[napi]
+    pub fn draw_indirect() {}
+
+    #[napi]
+    pub fn draw_indexed_indirect() {}
+
+    #[napi]
+    pub fn set_index_buffer() {}
+
+    #[napi]
+    pub fn set_vertex_buffer() {}
+
+    #[napi]
+    pub fn set_stencil_reference() {}
+
+    #[napi]
+    pub fn set_bind_group() {}
+
+    #[napi]
+    pub fn dispatch_work_groups() {}
 
     #[napi]
     pub fn end(&mut self) {
