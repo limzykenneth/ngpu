@@ -87,23 +87,25 @@ async function createWebGPU({ navigator, canvas }: { navigator: Navigator; canva
     const commandEncoder = device.createCommandEncoder();
     const textureView = context.getCurrentTexture()?.createView();
 
-    const renderPassDescriptor: GPURenderPassDescriptor = {
-      colorAttachments: [
-        {
-          view: textureView,
-          // clearValue: [0, 0, 0, 0], // Clear to transparent
-          loadOp: "clear",
-          storeOp: "store",
-        },
-      ],
-    };
+    if (textureView) {
+      const renderPassDescriptor: GPURenderPassDescriptor = {
+        colorAttachments: [
+          {
+            view: textureView,
+            // clearValue: [0, 0, 0, 0], // Clear to transparent
+            loadOp: "clear",
+            storeOp: "store",
+          },
+        ],
+      };
 
-    const passEncoder = commandEncoder.beginRenderPass(renderPassDescriptor);
-    passEncoder.setPipeline(pipeline);
-    passEncoder.draw(3);
-    passEncoder.end();
+      const passEncoder = commandEncoder.beginRenderPass(renderPassDescriptor);
+      passEncoder.setPipeline(pipeline);
+      passEncoder.draw(3);
+      passEncoder.end();
 
-    device.queue.submit([commandEncoder.finish()]);
+      device.queue.submit([commandEncoder.finish()]);
+    }
     // console.log("frame end");
     setImmediate(frame);
   }
