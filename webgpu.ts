@@ -1,13 +1,13 @@
 import {
   Canvas as WebGPUCanvas,
-  Gpu,
+  GPU,
   type Context,
   type GPURenderPassDescriptor,
 } from "./dist/index.js";
 import fs from "node:fs/promises";
 
 interface Navigator {
-  gpu: Gpu;
+  gpu: GPU;
 }
 
 class Canvas {
@@ -28,7 +28,7 @@ class Canvas {
   }
 }
 
-const gpu = new Gpu();
+const gpu = new GPU();
 const canvas = new Canvas();
 const navigator = { gpu } as Navigator;
 

@@ -242,7 +242,7 @@ impl Context {
     }
 }
 
-#[napi]
+#[napi(js_name = "GPU")]
 pub struct GPU {
     instance: wgpu::Instance,
 }
@@ -477,7 +477,7 @@ pub struct GPURenderPassDescriptor {
     pub color_attachments: Vec<GPURenderPassColorAttachment>,
 }
 
-#[napi(object)]
+#[napi(object, js_name = "GPURenderPassColorAttachment")]
 pub struct GPURenderPassColorAttachment {
     pub label: Option<String>,
     pub view: ClassInstance<'static, GPUTextureView>,
@@ -517,10 +517,10 @@ pub struct GPURenderPassColorAttachment {
 #[napi(js_name = "GPUTextureView")]
 pub struct GPUTextureView(wgpu::TextureView);
 
-#[napi]
+#[napi(js_name = "GPUColor")]
 pub struct GPUColor(napi::Either<GPUColorDict, Vec<f64>>);
 
-#[napi(object)]
+#[napi(object, js_name = "GPUColorDict")]
 pub struct GPUColorDict {
     pub r: f64,
     pub g: f64,
@@ -568,7 +568,7 @@ impl GPURenderPassEncoder {
 #[napi(js_name = "GPUPipelineLayout")]
 pub struct GPUPipelineLayout(wgpu::PipelineLayout);
 
-#[napi(object)]
+#[napi(object, js_name = "GPURenderPipelineDescriptor")]
 pub struct GPURenderPipelineDescriptor {
     pub label: Option<String>,
     pub layout: Option<ClassInstance<'static, GPUPipelineLayout>>,
@@ -576,20 +576,20 @@ pub struct GPURenderPipelineDescriptor {
     pub fragment: Option<GPUFragmentState>,
 }
 
-#[napi(object)]
+#[napi(object, js_name = "GPUVertexState")]
 pub struct GPUVertexState {
     pub module: ClassInstance<'static, GPUShaderModule>,
     pub entry_point: String,
 }
 
-#[napi(object)]
+#[napi(object, js_name = "GPUFragmentState")]
 pub struct GPUFragmentState {
     pub module: ClassInstance<'static, GPUShaderModule>,
     pub entry_point: String,
     pub targets: Vec<GPUColorTargetState>,
 }
 
-#[napi(object)]
+#[napi(object, js_name = "GPUColorTargetState")]
 pub struct GPUColorTargetState {
     pub format: String,
 }
@@ -600,13 +600,13 @@ pub struct GPUShaderModule(wgpu::ShaderModule);
 #[napi(js_name = "GPURenderPipeline")]
 pub struct GPURenderPipeline(wgpu::RenderPipeline);
 
-#[napi(object)]
+#[napi(object, js_name = "GPUShaderModuleDescriptor")]
 pub struct GPUShaderModuleDescriptor {
     pub code: String,
     pub label: Option<String>,
 }
 
-#[napi(object)]
+#[napi(object, js_name = "GPUPipelineLayoutDescriptor")]
 pub struct GPUPipelineLayoutDescriptor {
     pub bind_group_layouts: Vec<ClassInstance<'static, GPUShaderModule>>,
     pub label: Option<String>,
