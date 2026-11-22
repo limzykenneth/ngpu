@@ -316,6 +316,7 @@ impl GPUAdapter {
                 required_features: wgpu::Features::empty(),
                 experimental_features: wgpu::ExperimentalFeatures::disabled(),
                 required_limits: wgpu::Limits::default(),
+                default_queue: Default::default(),
                 memory_hints: Default::default(),
                 trace: wgpu::Trace::Off,
             })
