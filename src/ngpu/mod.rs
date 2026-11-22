@@ -80,13 +80,15 @@ impl Canvas {
     pub fn get_webgpu_context<'env>(
         &'env mut self,
         env: &Env,
-        gpu: ClassInstance<GPU>,
+        mut gpu: ClassInstance<GPU>,
     ) -> anyhow::Result<Reference<Context>> {
         let surface = Arc::new(
             gpu.instance
                 .create_surface(self.window.as_mut().unwrap().clone())
                 .unwrap(),
         );
+        // TODO: get actual value here
+        gpu.preferred_format = Some("bgra8unorm".to_string());
         let context = Context::new(surface).into_reference(*env)?;
         self.context = Some(context.clone(*env)?);
 
@@ -246,6 +248,7 @@ impl Context {
 #[napi(js_name = "GPU")]
 pub struct GPU {
     instance: wgpu::Instance,
+    preferred_format: Option<String>,
 }
 
 #[napi]
@@ -260,7 +263,10 @@ impl GPU {
             display: None,
         });
 
-        Ok(GPU { instance })
+        Ok(GPU {
+            instance,
+            preferred_format: None,
+        })
     }
 
     #[napi]
@@ -282,7 +288,9 @@ impl GPU {
 
     #[napi]
     pub fn get_preferred_canvas_format(&self) -> String {
-        "rgba8unorm".to_string()
+        return self.preferred_format
+            .clone()
+            .unwrap_or_else(|| "bgra8unorm".to_string());
     }
 }
 

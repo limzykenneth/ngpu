@@ -37,9 +37,12 @@ async function createWebGPU({ navigator, canvas }: { navigator: Navigator; canva
   const device = await adapter?.requestDevice();
   if (!device) return;
 
+  // getPreferredCanvasFormat will read the capabilities of a surface, so we
+  // need the context to exist first. (p5 does this ordering already)
+  const context = canvas.getContext("webgpu");
+
   const presentationFormat = navigator.gpu.getPreferredCanvasFormat();
 
-  const context = canvas.getContext("webgpu");
   context.configure({
     device,
     format: presentationFormat,
