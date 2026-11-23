@@ -32,6 +32,23 @@ pub struct GPUPrimitiveState {
 pub struct GPUVertexState {
     pub module: ClassInstance<'static, GPUShaderModule>,
     pub entry_point: String,
+    pub buffers: Option<Vec<GPUVertexBufferLayout>>,
+}
+
+#[derive(Clone)]
+#[napi(object)]
+pub struct GPUVertexBufferLayout {
+    pub array_stride: u32,
+    pub attributes: Vec<GPUVertexAttribute>,
+    pub step_mode: Option<String>,
+}
+
+#[derive(Clone)]
+#[napi(object)]
+pub struct GPUVertexAttribute {
+    pub format: String,
+    pub offset: u32,
+    pub shader_location: u32,
 }
 
 #[napi(object, js_name = "GPUFragmentState")]

@@ -1,4 +1,4 @@
-use super::GPUCommandBuffer;
+use super::{GPUBuffer, GPUCommandBuffer};
 use napi_derive::napi;
 use std::sync::Arc;
 
@@ -11,5 +11,18 @@ impl GPUQueue {
     pub fn submit(&self, command_buffers: Vec<&mut GPUCommandBuffer>) {
         let command_buffers = command_buffers.into_iter().filter_map(|buf| buf.0.take());
         self.0.submit(command_buffers);
+    }
+
+    #[napi]
+    pub fn write_buffer(
+        &self,
+        buffer: &GPUBuffer,
+        buffer_offset: u32,
+        data: napi::bindgen_prelude::Buffer,
+        // NOTE: Not sure if it is a problem queue don't take all options
+        data_offset: Option<u32>,
+        size: Option<u32>,
+    ) {
+        self.0.write_buffer(&buffer.0, buffer_offset as u64, &data);
     }
 }

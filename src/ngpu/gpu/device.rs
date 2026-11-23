@@ -1,6 +1,7 @@
 use super::{
-    GPUCommandEncoder, GPUPipelineLayout, GPUPipelineLayoutDescriptor, GPUQueue, GPURenderPipeline,
-    GPURenderPipelineDescriptor, GPUShaderModule, GPUShaderModuleDescriptor,
+    GPUBuffer, GPUBufferDescriptor, GPUCommandEncoder, GPUPipelineLayout,
+    GPUPipelineLayoutDescriptor, GPUQueue, GPURenderPipeline, GPURenderPipelineDescriptor,
+    GPUShaderModule, GPUShaderModuleDescriptor,
 };
 use napi_derive::napi;
 use std::sync::Arc;
@@ -28,10 +29,48 @@ impl GPUDevice {
     ) -> anyhow::Result<GPURenderPipeline> {
         let label = descriptor.label.as_deref();
         let layout = descriptor.layout.as_ref().map(|layout| &layout.0);
+        let buffers = descriptor.vertex.buffers.as_deref().unwrap_or_default();
+        let attributes: Vec<Vec<wgpu::VertexAttribute>> = buffers
+            .iter()
+            .map(|b| {
+                b.attributes
+                    .iter()
+                    .map(|attr| wgpu::VertexAttribute {
+                        format: match attr.format.as_str() {
+                            // NOTE: refactor to support all available formats
+                            "float32x2" => wgpu::VertexFormat::Float32x2,
+                            "float32x3" => wgpu::VertexFormat::Float32x3,
+                            _ => panic!("Unsupported vertex format"),
+                        },
+                        offset: attr.offset as u64,
+                        shader_location: attr.shader_location,
+                    })
+                    .collect()
+            })
+            .collect();
+        let buffers: Vec<Option<wgpu::VertexBufferLayout>> = buffers
+            .iter()
+            .zip(attributes.iter())
+            .map(|(b, a)| {
+                Some(wgpu::VertexBufferLayout {
+                    array_stride: b.array_stride as u64,
+                    attributes: a.as_slice(),
+                    step_mode: match &b.step_mode {
+                        Some(s) => match s.as_str() {
+                            "vertex" => wgpu::VertexStepMode::Vertex,
+                            "instance" => wgpu::VertexStepMode::Instance,
+                            _ => wgpu::VertexStepMode::Vertex,
+                        },
+                        None => wgpu::VertexStepMode::Vertex,
+                    },
+                })
+            })
+            .collect();
+
         let vertex = wgpu::VertexState {
             module: &descriptor.vertex.module.0,
             entry_point: Some(&descriptor.vertex.entry_point),
-            buffers: &[],
+            buffers: buffers.as_slice(),
             compilation_options: wgpu::PipelineCompilationOptions::default(),
         };
         let mut fragment_targets = vec![];
@@ -118,5 +157,23 @@ impl GPUDevice {
         let descriptor = wgpu::CommandEncoderDescriptor { label: None };
         let encoder = self.device.create_command_encoder(&descriptor);
         GPUCommandEncoder(Some(encoder))
+    }
+
+    #[napi]
+    pub fn create_buffer(&self, descriptor: GPUBufferDescriptor) -> anyhow::Result<GPUBuffer> {
+        let buffer_descriptor = wgpu::BufferDescriptor {
+            label: descriptor.label.as_deref(),
+            size: descriptor.size as u64,
+            mapped_at_creation: match descriptor.mapped_at_creation {
+                Some(v) => v,
+                None => false,
+            },
+            usage: match wgpu::BufferUsages::from_bits(descriptor.usage) {
+                Some(usage) => usage,
+                None => anyhow::bail!("Invalid buffer usage bitwise flags"),
+            },
+        };
+
+        Ok(GPUBuffer(self.device.create_buffer(&buffer_descriptor)))
     }
 }

@@ -45,7 +45,24 @@ async function createWebGPU({ navigator, canvas }: { navigator: Navigator; canva
     format: presentationFormat,
   });
 
-  const shaderCode = await fs.readFile("./src/shader.wgsl", { encoding: "utf8" });
+  const vertices = new Float32Array([
+    0.0, 0.5, 1.0, 0.25, 0.2, -0.5, -0.5, 0.2, 0.85, 0.35, 0.5, -0.5, 0.25, 0.45, 1.0,
+  ]);
+  const vertexBuffer = device.createBuffer({
+    label: "Colored triangle vertices",
+    size: vertices.byteLength,
+    usage: 8 | 32,
+  });
+  device.queue.writeBuffer(vertexBuffer, 0, vertices);
+
+  const indices = new Uint16Array([0, 1, 2, 0, 2, 3]);
+  const indexBuffer = device.createBuffer({
+    size: indices.byteLength,
+    usage: 16 | 8,
+  });
+  device.queue.writeBuffer(indexBuffer, 0, indices);
+
+  const shaderCode = await fs.readFile("./src/shader2.wgsl", { encoding: "utf8" });
   const pipeline = device.createRenderPipeline({
     label: "Render Pipeline",
     layout: device.createPipelineLayout({
@@ -56,6 +73,15 @@ async function createWebGPU({ navigator, canvas }: { navigator: Navigator; canva
       module: device.createShaderModule({
         code: shaderCode,
       }),
+      buffers: [
+        {
+          arrayStride: 5 * 4,
+          attributes: [
+            { shaderLocation: 0, offset: 0, format: "float32x2" },
+            { shaderLocation: 1, offset: 8, format: "float32x3" },
+          ],
+        },
+      ],
       entryPoint: "vs_main",
     },
     fragment: {
@@ -100,9 +126,11 @@ async function createWebGPU({ navigator, canvas }: { navigator: Navigator; canva
 
       const passEncoder = commandEncoder.beginRenderPass(renderPassDescriptor);
       passEncoder.setPipeline(pipeline);
+      passEncoder.setVertexBuffer(0, vertexBuffer);
+      passEncoder.setIndexBuffer(indexBuffer, "uint16");
+      passEncoder.drawIndexed(indices.length);
       passEncoder.draw(3);
       passEncoder.end();
-
       device.queue.submit([commandEncoder.finish()]);
     }
     // console.log("frame end");

@@ -1,4 +1,5 @@
 pub mod adapter;
+pub mod buffer;
 pub mod color;
 pub mod device;
 pub mod queue;
@@ -7,6 +8,7 @@ pub mod shader;
 pub mod texture;
 
 use adapter::*;
+use buffer::*;
 use color::*;
 use device::*;
 use napi::bindgen_prelude::ClassInstance;
@@ -214,7 +216,24 @@ impl GPURenderPassEncoder {
     }
 
     #[napi]
-    pub fn draw_indexed() {}
+    pub fn draw_indexed(
+        &mut self,
+        index_count: u32,
+        instance_count: Option<u32>,
+        first_index: Option<u32>,
+        base_vertex: Option<i32>,
+        first_instance: Option<u32>,
+    ) {
+        let instance_count = instance_count.unwrap_or(1);
+        let first_index = first_index.unwrap_or(0);
+        let base_vertex = base_vertex.unwrap_or(0);
+        let first_instance = first_instance.unwrap_or(0);
+        self.render_pass.as_mut().unwrap().draw_indexed(
+            first_index..(first_index + index_count),
+            base_vertex,
+            first_instance..(first_instance + instance_count),
+        );
+    }
 
     #[napi]
     pub fn draw_indirect() {}
@@ -223,10 +242,30 @@ impl GPURenderPassEncoder {
     pub fn draw_indexed_indirect() {}
 
     #[napi]
-    pub fn set_index_buffer() {}
+    pub fn set_index_buffer(&mut self, buffer: &GPUBuffer, index_format: String) {
+        self.render_pass.as_mut().unwrap().set_index_buffer(
+            buffer.0.slice(..),
+            match index_format.as_str() {
+                "uint16" => wgpu::IndexFormat::Uint16,
+                "uint32" => wgpu::IndexFormat::Uint32,
+                _ => panic!("Invalid index format"),
+            },
+        );
+    }
 
     #[napi]
-    pub fn set_vertex_buffer() {}
+    pub fn set_vertex_buffer(
+        &mut self,
+        slot: u32,
+        buffer: &GPUBuffer,
+        offset: Option<u32>,
+        size: Option<u32>,
+    ) {
+        self.render_pass
+            .as_mut()
+            .unwrap()
+            .set_vertex_buffer(slot, buffer.0.slice(..));
+    }
 
     #[napi]
     pub fn set_stencil_reference() {}
