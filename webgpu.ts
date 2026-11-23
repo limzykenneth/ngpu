@@ -10,6 +10,19 @@ interface Navigator {
   gpu: GPU;
 }
 
+const GPUBufferUsage = {
+  MAP_READ: 1,
+  MAP_WRITE: 2,
+  COPY_SRC: 4,
+  COPY_DST: 8,
+  INDEX: 16,
+  VERTEX: 32,
+  UNIFORM: 64,
+  STORAGE: 128,
+  INDIRECT: 256,
+  QUERY_RESOLVE: 512,
+};
+
 class Canvas {
   #webgpuCanvas: WebGPUCanvas;
   #context: Context | null = null;
@@ -51,14 +64,14 @@ async function createWebGPU({ navigator, canvas }: { navigator: Navigator; canva
   const vertexBuffer = device.createBuffer({
     label: "Colored triangle vertices",
     size: vertices.byteLength,
-    usage: 8 | 32,
+    usage: GPUBufferUsage.COPY_DST | GPUBufferUsage.VERTEX,
   });
   device.queue.writeBuffer(vertexBuffer, 0, vertices);
 
   const indices = new Uint16Array([0, 1, 2, 0, 2, 3]);
   const indexBuffer = device.createBuffer({
     size: indices.byteLength,
-    usage: 16 | 8,
+    usage: GPUBufferUsage.INDEX | GPUBufferUsage.COPY_DST,
   });
   device.queue.writeBuffer(indexBuffer, 0, indices);
 
