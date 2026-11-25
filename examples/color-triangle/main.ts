@@ -3,8 +3,9 @@ import {
   GPU,
   type Context,
   type GPURenderPassDescriptor,
-} from "./dist/index.js";
+} from "../../dist/index.js";
 import fs from "node:fs/promises";
+import path from "node:path";
 
 interface Navigator {
   gpu: GPU;
@@ -23,12 +24,17 @@ const GPUBufferUsage = {
   QUERY_RESOLVE: 512,
 };
 
+interface Dimension {
+  width: number;
+  height: number;
+}
+
 class Canvas {
   #webgpuCanvas: WebGPUCanvas;
   #context: Context | null = null;
 
-  constructor() {
-    this.#webgpuCanvas = new WebGPUCanvas();
+  constructor(dimension?: Dimension) {
+    this.#webgpuCanvas = new WebGPUCanvas(dimension);
   }
 
   getContext(context: string) {
@@ -42,7 +48,7 @@ class Canvas {
 }
 
 const gpu = new GPU();
-const canvas = new Canvas();
+const canvas = new Canvas({ width: 600, height: 400 });
 const navigator = { gpu } as Navigator;
 
 async function createWebGPU({ navigator, canvas }: { navigator: Navigator; canvas: Canvas }) {
@@ -75,7 +81,10 @@ async function createWebGPU({ navigator, canvas }: { navigator: Navigator; canva
   });
   device.queue.writeBuffer(indexBuffer, 0, indices);
 
-  const shaderCode = await fs.readFile("./src/shader2.wgsl", { encoding: "utf8" });
+  const shaderCode = await fs.readFile(
+    path.resolve(import.meta.dirname, "../shaders/color-triangle.wgsl"),
+    { encoding: "utf8" },
+  );
   const pipeline = device.createRenderPipeline({
     label: "Render Pipeline",
     layout: device.createPipelineLayout({

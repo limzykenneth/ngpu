@@ -1,13 +1,16 @@
 pub mod adapter;
+pub mod bind_group;
 pub mod buffer;
 pub mod color;
 pub mod device;
 pub mod queue;
 pub mod render_pipeline;
+pub mod sampler;
 pub mod shader;
 pub mod texture;
 
 use adapter::*;
+use bind_group::*;
 use buffer::*;
 use color::*;
 use device::*;
@@ -15,6 +18,7 @@ use napi::bindgen_prelude::ClassInstance;
 use napi_derive::napi;
 use queue::*;
 use render_pipeline::*;
+use sampler::*;
 use shader::*;
 use std::sync::Arc;
 use texture::*;
@@ -258,8 +262,9 @@ impl GPURenderPassEncoder {
         &mut self,
         slot: u32,
         buffer: &GPUBuffer,
-        offset: Option<u32>,
-        size: Option<u32>,
+        // NOTE: Not sure if it is a problem function don't take all options
+        _offset: Option<u32>,
+        _size: Option<u32>,
     ) {
         self.render_pass
             .as_mut()
@@ -271,7 +276,19 @@ impl GPURenderPassEncoder {
     pub fn set_stencil_reference() {}
 
     #[napi]
-    pub fn set_bind_group() {}
+    pub fn set_bind_group(
+        &mut self,
+        index: u32,
+        bind_group: ClassInstance<GPUBindGroup>,
+        dynamic_offsets: Option<u32>,
+        dynamic_offsets_length: Option<u32>,
+    ) {
+        if let Some(render_pass) = &mut self.render_pass {
+            render_pass.set_bind_group(index, &bind_group.as_ref().0, &[]);
+        } else {
+            panic!("Cannot operate when render pass not initialize");
+        }
+    }
 
     #[napi]
     pub fn dispatch_work_groups() {}

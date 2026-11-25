@@ -1,14 +1,24 @@
-use super::{GPUColorTargetState, GPUShaderModule};
-use napi::bindgen_prelude::ClassInstance;
+use super::{GPUBindGroupLayout, GPUColorTargetState, GPUShaderModule};
+use napi::bindgen_prelude::{ClassInstance, Either};
 use napi_derive::napi;
 
 #[napi(js_name = "GPURenderPipeline")]
 pub struct GPURenderPipeline(#[napi(skip)] pub wgpu::RenderPipeline);
 
+#[napi]
+impl GPURenderPipeline {
+    #[napi]
+    pub fn get_bind_group_layout(&self, index: u32) -> GPUBindGroupLayout {
+        let layout = self.0.get_bind_group_layout(index);
+        GPUBindGroupLayout(layout)
+    }
+}
+
 #[napi(object, js_name = "GPURenderPipelineDescriptor")]
 pub struct GPURenderPipelineDescriptor {
+    // TODO: incomplete and a bit inaccurate
     pub label: Option<String>,
-    pub layout: Option<ClassInstance<'static, GPUPipelineLayout>>,
+    pub layout: Option<Either<ClassInstance<'static, GPUPipelineLayout>, String>>,
     pub vertex: GPUVertexState,
     pub fragment: Option<GPUFragmentState>,
     pub primitive: Option<GPUPrimitiveState>,
@@ -25,6 +35,7 @@ pub struct GPUPipelineLayoutDescriptor {
 
 #[napi(object, js_name = "GPUPrimitiveState")]
 pub struct GPUPrimitiveState {
+    // NOTE: more fields that needs implementation
     pub topology: Option<String>,
 }
 

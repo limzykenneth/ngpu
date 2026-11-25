@@ -1,0 +1,223 @@
+import {
+  Canvas as WebGPUCanvas,
+  GPU,
+  type Context,
+  type GPURenderPassDescriptor,
+} from "../../dist/index.js";
+import fs from "node:fs/promises";
+import {
+  cubeVertexArray,
+  cubeVertexSize,
+  cubeUVOffset,
+  cubePositionOffset,
+  cubeVertexCount,
+} from "./cube";
+
+interface Navigator {
+  gpu: GPU;
+}
+
+const GPUBufferUsage = {
+  MAP_READ: 1,
+  MAP_WRITE: 2,
+  COPY_SRC: 4,
+  COPY_DST: 8,
+  INDEX: 16,
+  VERTEX: 32,
+  UNIFORM: 64,
+  STORAGE: 128,
+  INDIRECT: 256,
+  QUERY_RESOLVE: 512,
+};
+
+interface Dimension {
+  width: number;
+  height: number;
+}
+
+class Canvas {
+  #webgpuCanvas: WebGPUCanvas;
+  #context: Context | null = null;
+
+  constructor(dimension?: Dimension) {
+    this.#webgpuCanvas = new WebGPUCanvas(dimension);
+  }
+
+  getContext(context: string) {
+    this.#context = this.#webgpuCanvas.getWebgpuContext(gpu);
+    return this.#context;
+  }
+
+  poll() {
+    return this.#webgpuCanvas.poll();
+  }
+}
+
+const gpu = new GPU();
+const canvas = new Canvas();
+const navigator = { gpu } as Navigator;
+
+async function createWebGPU({ navigator, canvas }: { navigator: Navigator; canvas: Canvas }) {
+  const basicVertWGSL = await fs.readFile("../shaders/basic.vert.wgsl");
+  const vertexPositionColorWGSL = await fs.readFile("../shaders/vertexPositionColor.frag.wgsl");
+
+  const adapter = await navigator.gpu.requestAdapter();
+  const device = await adapter?.requestDevice();
+  if (!device) return;
+
+  const presentationFormat = navigator.gpu.getPreferredCanvasFormat();
+
+  const context = canvas.getContext("webgpu");
+  context.configure({
+    device,
+    format: presentationFormat,
+  });
+
+  // Create a vertex buffer from the cube data.
+  const verticesBuffer = device.createBuffer({
+    size: cubeVertexArray.byteLength,
+    usage: GPUBufferUsage.VERTEX,
+    mappedAtCreation: true,
+  });
+  new Float32Array(verticesBuffer.getMappedRange()).set(cubeVertexArray);
+  verticesBuffer.unmap();
+
+  const pipeline = device.createRenderPipeline({
+    layout: "auto",
+    vertex: {
+      module: device.createShaderModule({
+        code: basicVertWGSL,
+      }),
+      buffers: [
+        {
+          arrayStride: cubeVertexSize,
+          attributes: [
+            {
+              // position
+              shaderLocation: 0,
+              offset: cubePositionOffset,
+              format: "float32x4",
+            },
+            {
+              // uv
+              shaderLocation: 1,
+              offset: cubeUVOffset,
+              format: "float32x2",
+            },
+          ],
+        },
+      ],
+    },
+    fragment: {
+      module: device.createShaderModule({
+        code: vertexPositionColorWGSL,
+      }),
+      targets: [
+        {
+          format: presentationFormat,
+        },
+      ],
+    },
+    primitive: {
+      topology: "triangle-list",
+
+      // Backface culling since the cube is solid piece of geometry.
+      // Faces pointing away from the camera will be occluded by faces
+      // pointing toward the camera.
+      cullMode: "back",
+    },
+
+    // Enable depth testing so that the fragment closest to the camera
+    // is rendered in front.
+    depthStencil: {
+      depthWriteEnabled: true,
+      depthCompare: "less",
+      format: "depth24plus",
+    },
+  });
+
+  const depthTexture = device.createTexture({
+    size: [canvas.width, canvas.height],
+    format: "depth24plus",
+    usage: GPUTextureUsage.RENDER_ATTACHMENT,
+  });
+
+  const uniformBufferSize = 4 * 16; // 4x4 matrix
+  const uniformBuffer = device.createBuffer({
+    size: uniformBufferSize,
+    usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
+  });
+
+  const uniformBindGroup = device.createBindGroup({
+    layout: pipeline.getBindGroupLayout(0),
+    entries: [{ binding: 0, resource: uniformBuffer }],
+  });
+
+  const renderPassDescriptor: GPURenderPassDescriptor = {
+    colorAttachments: [
+      {
+        view: undefined, // Assigned later
+
+        clearValue: [0.5, 0.5, 0.5, 1.0],
+        loadOp: "clear",
+        storeOp: "store",
+      },
+    ],
+    depthStencilAttachment: {
+      view: depthTexture.createView(),
+
+      depthClearValue: 1.0,
+      depthLoadOp: "clear",
+      depthStoreOp: "store",
+    },
+  };
+
+  const aspect = canvas.width / canvas.height;
+  const projectionMatrix = mat4.perspective((2 * Math.PI) / 5, aspect, 1, 100.0);
+  const modelViewProjectionMatrix = mat4.create();
+
+  function getTransformationMatrix() {
+    const viewMatrix = mat4.identity();
+    mat4.translate(viewMatrix, [0, 0, -4], viewMatrix);
+    const now = Date.now() / 1000;
+    mat4.rotate(viewMatrix, [Math.sin(now), Math.cos(now), 0], 1, viewMatrix);
+
+    mat4.multiply(projectionMatrix, viewMatrix, modelViewProjectionMatrix);
+
+    return modelViewProjectionMatrix;
+  }
+
+  function frame() {
+    if (!device) return;
+
+    if (!canvas.poll()) {
+      process.exit(0);
+    }
+
+    const transformationMatrix = getTransformationMatrix();
+    device.queue.writeBuffer(
+      uniformBuffer,
+      0,
+      transformationMatrix.buffer,
+      transformationMatrix.byteOffset,
+      transformationMatrix.byteLength,
+    );
+    renderPassDescriptor.colorAttachments[0].view = context.getCurrentTexture().createView();
+
+    const commandEncoder = device.createCommandEncoder();
+    const passEncoder = commandEncoder.beginRenderPass(renderPassDescriptor);
+    passEncoder.setPipeline(pipeline);
+    passEncoder.setBindGroup(0, uniformBindGroup);
+    passEncoder.setVertexBuffer(0, verticesBuffer);
+    passEncoder.draw(cubeVertexCount);
+    passEncoder.end();
+    device.queue.submit([commandEncoder.finish()]);
+
+    // console.log("frame end");
+    setImmediate(frame);
+  }
+
+  setImmediate(frame);
+}
+
+await createWebGPU({ navigator, canvas });

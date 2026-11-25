@@ -35,6 +35,12 @@ where
     })
 }
 
+#[napi(object)]
+pub struct CanvasDimension {
+    pub width: u32,
+    pub height: u32,
+}
+
 #[napi(js_name = "Canvas")]
 pub struct Canvas {
     window: Option<Arc<Window>>,
@@ -46,8 +52,12 @@ pub struct Canvas {
 #[napi]
 impl Canvas {
     #[napi(constructor)]
-    pub fn new() -> anyhow::Result<Canvas> {
-        let window_attributes = Window::default_attributes();
+    pub fn new(dimension: Option<CanvasDimension>) -> anyhow::Result<Canvas> {
+        let mut window_attributes = Window::default_attributes();
+        if let Some(d) = dimension {
+            window_attributes =
+                window_attributes.with_inner_size(winit::dpi::LogicalSize::new(d.width, d.height))
+        }
 
         let mut canvas = Self {
             window: None,

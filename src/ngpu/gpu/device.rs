@@ -1,8 +1,10 @@
 use super::{
+    GPUBindGroup, GPUBindGroupDescriptor, GPUBindGroupLayout, GPUBindGroupLayoutDescriptor,
     GPUBuffer, GPUBufferDescriptor, GPUCommandEncoder, GPUPipelineLayout,
     GPUPipelineLayoutDescriptor, GPUQueue, GPURenderPipeline, GPURenderPipelineDescriptor,
     GPUShaderModule, GPUShaderModuleDescriptor,
 };
+use napi::bindgen_prelude::{Either, Either5};
 use napi_derive::napi;
 use std::sync::Arc;
 
@@ -28,7 +30,17 @@ impl GPUDevice {
         descriptor: GPURenderPipelineDescriptor,
     ) -> anyhow::Result<GPURenderPipeline> {
         let label = descriptor.label.as_deref();
-        let layout = descriptor.layout.as_ref().map(|layout| &layout.0);
+
+        let layout = match descriptor.layout.as_ref() {
+            None => None,
+            Some(v) => match v {
+                Either::A(layout) => Some(&layout.0),
+                Either::B(s) => match s.as_str() {
+                    "auto" => None,
+                    _ => panic!("Invalid layout"),
+                },
+            },
+        };
         let buffers = descriptor.vertex.buffers.as_deref().unwrap_or_default();
         let attributes: Vec<Vec<wgpu::VertexAttribute>> = buffers
             .iter()
@@ -176,4 +188,63 @@ impl GPUDevice {
 
         Ok(GPUBuffer(self.device.create_buffer(&buffer_descriptor)))
     }
+
+    #[napi]
+    pub fn create_bind_group(&self, descriptor: GPUBindGroupDescriptor) -> GPUBindGroup {
+        let resources: Vec<wgpu::BindingResource> = descriptor
+            .entries
+            .iter()
+            .map(|entry| match &entry.resource {
+                // TODO: still need to implement for GPUTexture
+                Either5::A(v) => wgpu::BindingResource::try_from(v).unwrap(),
+                Either5::B(v) => wgpu::BindingResource::try_from(v.as_ref()).unwrap(),
+                Either5::C(v) => wgpu::BindingResource::try_from(v.as_ref()).unwrap(),
+                Either5::D(v) => wgpu::BindingResource::try_from(v.as_ref()).unwrap(),
+                Either5::E(v) => wgpu::BindingResource::try_from(v.as_ref()).unwrap(),
+            })
+            .collect();
+        let entries: Vec<wgpu::BindGroupEntry> = descriptor
+            .entries
+            .iter()
+            .zip(resources.iter())
+            .map(|(entry, resource)| wgpu::BindGroupEntry {
+                binding: entry.binding,
+                resource: resource.clone(),
+            })
+            .collect();
+        let bind_group = self.device.create_bind_group(&wgpu::BindGroupDescriptor {
+            label: descriptor.label.as_deref(),
+            layout: &descriptor.layout.as_ref().0,
+            entries: entries.as_slice(),
+        });
+        GPUBindGroup(bind_group)
+    }
+
+    #[napi]
+    pub fn create_bind_group_layout(
+        &self,
+        descriptor: GPUBindGroupLayoutDescriptor,
+    ) -> anyhow::Result<GPUBindGroupLayout> {
+        let entries: Vec<wgpu::BindGroupLayoutEntry> = descriptor
+            .entries
+            .iter()
+            .map(|entry| wgpu::BindGroupLayoutEntry::try_from(entry.clone()).unwrap())
+            .collect();
+        let descriptor = wgpu::BindGroupLayoutDescriptor {
+            label: descriptor.label.as_deref(),
+            entries: &entries,
+        };
+        let bind_group_layout = self.device.create_bind_group_layout(&descriptor);
+
+        Ok(GPUBindGroupLayout(bind_group_layout))
+    }
+
+    #[napi]
+    pub fn create_query_set(&self) {}
+
+    #[napi]
+    pub fn create_sampler(&self) {}
+
+    #[napi]
+    pub fn create_texture(&self) {}
 }
