@@ -58,8 +58,10 @@ const canvas = new Canvas();
 const navigator = { gpu } as Navigator;
 
 async function createWebGPU({ navigator, canvas }: { navigator: Navigator; canvas: Canvas }) {
-  const basicVertWGSL = await fs.readFile("../shaders/basic.vert.wgsl");
-  const vertexPositionColorWGSL = await fs.readFile("../shaders/vertexPositionColor.frag.wgsl");
+  const basicVertWGSL = await fs.readFile("../shaders/basic.vert.wgsl", { encoding: "utf8" });
+  const vertexPositionColorWGSL = await fs.readFile("../shaders/vertexPositionColor.frag.wgsl", {
+    encoding: "utf8",
+  });
 
   const adapter = await navigator.gpu.requestAdapter();
   const device = await adapter?.requestDevice();
@@ -124,7 +126,7 @@ async function createWebGPU({ navigator, canvas }: { navigator: Navigator; canva
       // Backface culling since the cube is solid piece of geometry.
       // Faces pointing away from the camera will be occluded by faces
       // pointing toward the camera.
-      cullMode: "back",
+      // cullMode: "back",
     },
 
     // Enable depth testing so that the fragment closest to the camera

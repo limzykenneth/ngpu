@@ -81,8 +81,9 @@ impl GPUDevice {
 
         let vertex = wgpu::VertexState {
             module: &descriptor.vertex.module.0,
-            entry_point: Some(&descriptor.vertex.entry_point),
+            entry_point: descriptor.vertex.entry_point.as_deref(),
             buffers: buffers.as_slice(),
+            // TODO
             compilation_options: wgpu::PipelineCompilationOptions::default(),
         };
         let mut fragment_targets = vec![];
@@ -94,14 +95,17 @@ impl GPUDevice {
             }
             Some(wgpu::FragmentState {
                 module: &fragment.module.0,
-                entry_point: Some(&fragment.entry_point),
+                entry_point: fragment.entry_point.as_deref(),
                 targets: &fragment_targets,
                 compilation_options: wgpu::PipelineCompilationOptions::default(),
             })
         } else {
             None
         };
-        let multisample = wgpu::MultisampleState::default();
+        let multisample = match descriptor.multisample {
+            None => wgpu::MultisampleState::default(),
+            Some(v) => wgpu::MultisampleState::try_from(v)?,
+        };
         let primitive = if let Some(primitive) = &descriptor.primitive {
             wgpu::PrimitiveState {
                 cull_mode: None,
@@ -125,6 +129,11 @@ impl GPUDevice {
         } else {
             wgpu::PrimitiveState::default()
         };
+        let depth_stencil = match descriptor.depth_stencil {
+            Some(v) => Some(wgpu::DepthStencilState::try_from(v)?),
+            None => None,
+        };
+
         let descriptor = wgpu::RenderPipelineDescriptor {
             label,
             layout,
@@ -132,7 +141,7 @@ impl GPUDevice {
             fragment,
             multisample,
             primitive,
-            depth_stencil: None,
+            depth_stencil,
             multiview_mask: None,
             cache: None,
         };
