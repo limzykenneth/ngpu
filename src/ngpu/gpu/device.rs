@@ -111,7 +111,14 @@ impl GPUDevice {
         };
         let primitive = if let Some(primitive) = &descriptor.primitive {
             wgpu::PrimitiveState {
-                cull_mode: None,
+                cull_mode: match &primitive.cull_mode {
+                    None => None,
+                    Some(v) => match v.as_str() {
+                        "front" => Some(wgpu::Face::Front),
+                        "back" => Some(wgpu::Face::Back),
+                        _ => anyhow::bail!("Invalid cull mode"),
+                    },
+                },
                 front_face: wgpu::FrontFace::Ccw,
                 strip_index_format: None,
                 topology: match &primitive.topology {

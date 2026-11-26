@@ -214,7 +214,6 @@ pub struct GPUCommandBuffer(Option<wgpu::CommandBuffer>);
 pub struct GPURenderPassDescriptor {
     pub label: Option<String>,
     pub color_attachments: Vec<GPURenderPassColorAttachment>,
-    // TODO: NEXT
     pub depth_stencil_attachment: Option<GPURenderPassDepthStencilAttachment>,
     // pub timestamp_writes: Option<wgpu::RenderPassTimestampWrites>,
     // pub occlusion_query_set: Option<wgpu::QuerySet>,

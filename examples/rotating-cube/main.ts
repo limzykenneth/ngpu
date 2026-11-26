@@ -148,7 +148,7 @@ async function createWebGPU({ navigator, canvas }: { navigator: Navigator; canva
       // Backface culling since the cube is solid piece of geometry.
       // Faces pointing away from the camera will be occluded by faces
       // pointing toward the camera.
-      // cullMode: "back",
+      cullMode: "back",
     },
 
     // Enable depth testing so that the fragment closest to the camera
