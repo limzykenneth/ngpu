@@ -1,8 +1,10 @@
+use crate::ngpu::gpu::texture::GPUTexture;
+
 use super::{
     GPUBindGroup, GPUBindGroupDescriptor, GPUBindGroupLayout, GPUBindGroupLayoutDescriptor,
     GPUBuffer, GPUBufferDescriptor, GPUCommandEncoder, GPUPipelineLayout,
     GPUPipelineLayoutDescriptor, GPUQueue, GPURenderPipeline, GPURenderPipelineDescriptor,
-    GPUShaderModule, GPUShaderModuleDescriptor,
+    GPUShaderModule, GPUShaderModuleDescriptor, GPUTextureDescriptor,
 };
 use napi::bindgen_prelude::{Either, Either5};
 use napi_derive::napi;
@@ -52,6 +54,7 @@ impl GPUDevice {
                             // NOTE: refactor to support all available formats
                             "float32x2" => wgpu::VertexFormat::Float32x2,
                             "float32x3" => wgpu::VertexFormat::Float32x3,
+                            "float32x4" => wgpu::VertexFormat::Float32x4,
                             _ => panic!("Unsupported vertex format"),
                         },
                         offset: attr.offset as u64,
@@ -195,7 +198,9 @@ impl GPUDevice {
             },
         };
 
-        Ok(GPUBuffer(self.device.create_buffer(&buffer_descriptor)))
+        Ok(GPUBuffer {
+            buffer: self.device.create_buffer(&buffer_descriptor),
+        })
     }
 
     #[napi]
@@ -255,5 +260,32 @@ impl GPUDevice {
     pub fn create_sampler(&self) {}
 
     #[napi]
-    pub fn create_texture(&self) {}
+    pub fn create_texture(&self, descriptor: GPUTextureDescriptor) -> anyhow::Result<GPUTexture> {
+        let view_formats: Vec<wgpu::TextureFormat> = match descriptor.view_formats {
+            None => vec![],
+            Some(formats) => formats
+                .iter()
+                .map(|format| serde_plain::from_str(&format).unwrap())
+                .collect(),
+        };
+        let descriptor = wgpu::TextureDescriptor {
+            label: descriptor.label.as_deref(),
+            size: match descriptor.size {
+                Either::A(v) => wgpu::Extent3d {
+                    width: v[0],
+                    height: *v.get(1).unwrap_or(&1),
+                    depth_or_array_layers: *v.get(2).unwrap_or(&1),
+                },
+                Either::B(o) => wgpu::Extent3d::try_from(o)?,
+            },
+            mip_level_count: descriptor.mip_level_count.unwrap_or(1),
+            sample_count: descriptor.sample_count.unwrap_or(1),
+            dimension: serde_plain::from_str(&descriptor.dimension.unwrap_or("2d".to_string()))?,
+            format: serde_plain::from_str(&descriptor.format)?,
+            usage: wgpu::TextureUsages::from_bits(descriptor.usage).unwrap(),
+            view_formats: view_formats.as_slice(),
+        };
+
+        Ok(GPUTexture(self.device.create_texture(&descriptor)))
+    }
 }

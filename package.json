@@ -26,5 +26,8 @@
       "version": "26.13.1",
       "onFail": "download"
     }
+  },
+  "dependencies": {
+    "wgpu-matrix": "^3.4.2"
   }
 }

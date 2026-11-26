@@ -14,7 +14,7 @@ use bind_group::*;
 use buffer::*;
 use color::*;
 use device::*;
-use napi::bindgen_prelude::ClassInstance;
+use napi::{Either, bindgen_prelude::ClassInstance};
 use napi_derive::napi;
 use queue::*;
 use render_pipeline::*;
@@ -127,10 +127,51 @@ impl GPUCommandEncoder {
             color_attachments.push(Some(c));
         }
 
+        let depth_stencil_attachment = match &descriptor.depth_stencil_attachment {
+            None => None,
+            Some(value) => Some(wgpu::RenderPassDepthStencilAttachment {
+                view: match value.view {
+                    Either::A(ref v) => &v.as_ref().create_view().0,
+                    Either::B(ref v) => &v.as_ref().0,
+                },
+                depth_ops: match (value.depth_load_op != None && value.depth_store_op != None) {
+                    false => None,
+                    true => Some(wgpu::Operations {
+                        load: match value.depth_load_op.as_ref().unwrap().as_str() {
+                            "clear" => wgpu::LoadOp::Clear(value.depth_clear_value.unwrap() as f32),
+                            "load" => wgpu::LoadOp::Load,
+                            _ => anyhow::bail!("Invalid depth load operation"),
+                        },
+                        store: match value.depth_store_op.as_ref().unwrap().as_str() {
+                            "store" => wgpu::StoreOp::Store,
+                            "discard" => wgpu::StoreOp::Discard,
+                            _ => anyhow::bail!("Invalid depth store operation"),
+                        },
+                    }),
+                },
+                stencil_ops: match (value.stencil_load_op != None && value.stencil_store_op != None)
+                {
+                    false => None,
+                    true => Some(wgpu::Operations {
+                        load: match value.stencil_load_op.as_ref().unwrap().as_str() {
+                            "clear" => wgpu::LoadOp::Clear(value.stencil_clear_value.unwrap()),
+                            "load" => wgpu::LoadOp::Load,
+                            _ => anyhow::bail!("Invalid depth load operation"),
+                        },
+                        store: match value.stencil_store_op.as_ref().unwrap().as_str() {
+                            "store" => wgpu::StoreOp::Store,
+                            "discard" => wgpu::StoreOp::Discard,
+                            _ => anyhow::bail!("Invalid depth store operation"),
+                        },
+                    }),
+                },
+            }),
+        };
+
         let descriptor = wgpu::RenderPassDescriptor {
             label: Some("Render Pass"),
             color_attachments: &color_attachments,
-            depth_stencil_attachment: None,
+            depth_stencil_attachment: depth_stencil_attachment,
             occlusion_query_set: None,
             timestamp_writes: None,
             multiview_mask: None,
@@ -173,9 +214,25 @@ pub struct GPUCommandBuffer(Option<wgpu::CommandBuffer>);
 pub struct GPURenderPassDescriptor {
     pub label: Option<String>,
     pub color_attachments: Vec<GPURenderPassColorAttachment>,
-    // pub depth_stencil_attachment: Option<wgpu::RenderPassDepthStencilAttachment>,
+    // TODO: NEXT
+    pub depth_stencil_attachment: Option<GPURenderPassDepthStencilAttachment>,
     // pub timestamp_writes: Option<wgpu::RenderPassTimestampWrites>,
     // pub occlusion_query_set: Option<wgpu::QuerySet>,
+}
+
+#[napi(object, js_name = "GPURenderPassDepthStencilAttachment")]
+pub struct GPURenderPassDepthStencilAttachment {
+    pub depth_clear_value: Option<f64>,
+    pub depth_load_op: Option<String>,
+    // NOTE: these read only flags are not used
+    pub depth_read_only: Option<bool>,
+    pub depth_store_op: Option<String>,
+    pub stencil_clear_value: Option<u32>,
+    pub stencil_load_op: Option<String>,
+    // NOTE: these read only flags are not used
+    pub stencil_read_only: Option<bool>,
+    pub stencil_store_op: Option<String>,
+    pub view: Either<ClassInstance<'static, GPUTexture>, ClassInstance<'static, GPUTextureView>>,
 }
 
 #[napi(object, js_name = "GPURenderPassColorAttachment")]
@@ -248,7 +305,7 @@ impl GPURenderPassEncoder {
     #[napi]
     pub fn set_index_buffer(&mut self, buffer: &GPUBuffer, index_format: String) {
         self.render_pass.as_mut().unwrap().set_index_buffer(
-            buffer.0.slice(..),
+            buffer.buffer.slice(..),
             match index_format.as_str() {
                 "uint16" => wgpu::IndexFormat::Uint16,
                 "uint32" => wgpu::IndexFormat::Uint32,
@@ -269,7 +326,7 @@ impl GPURenderPassEncoder {
         self.render_pass
             .as_mut()
             .unwrap()
-            .set_vertex_buffer(slot, buffer.0.slice(..));
+            .set_vertex_buffer(slot, buffer.buffer.slice(..));
     }
 
     #[napi]

@@ -1,3 +1,4 @@
+use napi::Either;
 use napi_derive::napi;
 
 #[napi(js_name = "GPUTexture")]
@@ -43,3 +44,51 @@ impl<'a> TryFrom<&'a GPUExternalTexture> for wgpu::BindingResource<'a> {
         Ok(Self::ExternalTexture(&value.0))
     }
 }
+
+#[napi(object, js_name = "GPUBufferBinding")]
+pub struct GPUTextureDescriptor {
+    pub dimension: Option<String>,
+    pub format: String,
+    pub label: Option<String>,
+    pub mip_level_count: Option<u32>,
+    pub sample_count: Option<u32>,
+    pub size: Either<Vec<u32>, GPUExtent3D>,
+    pub usage: u32,
+    pub view_formats: Option<Vec<String>>,
+}
+
+#[napi(object, js_name = "GPUExtent3D")]
+pub struct GPUExtent3D {
+    pub width: u32,
+    pub height: u32,
+    pub depth_or_array_layers: u32,
+}
+
+impl TryFrom<GPUExtent3D> for wgpu::Extent3d {
+    type Error = anyhow::Error;
+
+    fn try_from(value: GPUExtent3D) -> Result<Self, Self::Error> {
+        Ok(Self {
+            width: value.width,
+            height: value.height,
+            depth_or_array_layers: value.depth_or_array_layers,
+        })
+    }
+}
+
+// impl<'a> TryFrom<GPUTextureDescriptor> for wgpu::TextureDescriptor<'a> {
+//     type Error = anyhow::Error;
+//
+//     fn try_from(value: GPUTextureDescriptor) -> Result<Self, Self::Error> {
+//         Ok(Self {
+//             label: value.label.as_deref(),
+//             // size:
+//             mip_level_count: value.mip_level_count.unwrap_or(1),
+//             sample_count: value.sample_count.unwrap_or(1),
+//             dimension: serde_plain::from_str(&value.dimension.unwrap_or("2d".to_string()))?,
+//             format: serde_plain::from_str(&value.format)?,
+//             usage: wgpu::TextureUsages::from_bits(value.usage).unwrap(),
+//             view_formats:
+//         })
+//     }
+// }

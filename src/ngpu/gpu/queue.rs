@@ -18,11 +18,13 @@ impl GPUQueue {
         &self,
         buffer: &GPUBuffer,
         buffer_offset: u32,
+        // NOTE: This needs a bit more test of what is the right type
         data: napi::bindgen_prelude::Buffer,
         // NOTE: Not sure if it is a problem queue don't take all options
         _data_offset: Option<u32>,
         _size: Option<u32>,
     ) {
-        self.0.write_buffer(&buffer.0, buffer_offset as u64, &data);
+        self.0
+            .write_buffer(&buffer.buffer, buffer_offset as u64, &data);
     }
 }

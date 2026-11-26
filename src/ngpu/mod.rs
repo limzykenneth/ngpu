@@ -47,6 +47,8 @@ pub struct Canvas {
     pending_attrs: Option<WindowAttributes>,
     pub closed: bool,
     context: Option<Reference<Context>>,
+    pub width: Option<u32>,
+    pub height: Option<u32>,
 }
 
 #[napi]
@@ -64,6 +66,8 @@ impl Canvas {
             pending_attrs: Some(window_attributes),
             closed: false,
             context: None,
+            width: None,
+            height: None,
         };
 
         with_event_loop(|el| {
@@ -100,7 +104,8 @@ impl Canvas {
                 .create_surface(self.window.as_mut().unwrap().clone())
                 .unwrap(),
         );
-        let context = Context::new(surface).into_reference(*env)?;
+        let context = Context::new(surface, self.width.unwrap(), self.height.unwrap())
+            .into_reference(*env)?;
         self.context = Some(context.clone(*env)?);
 
         Ok(context)
@@ -114,6 +119,9 @@ impl ApplicationHandler for Canvas {
                 let win = event_loop
                     .create_window(attrs)
                     .expect("Failed to create winit window");
+                let physical_size = win.inner_size();
+                self.width = Some(physical_size.width);
+                self.height = Some(physical_size.height);
                 self.window = Some(Arc::new(win));
             }
         }
@@ -173,15 +181,19 @@ pub struct Context {
     current_texture: Option<wgpu::SurfaceTexture>,
     device: Option<Arc<ClassInstance<'static, GPUDevice>>>,
     surface: Arc<wgpu::Surface<'static>>,
+    width: u32,
+    height: u32,
 }
 
 #[napi]
 impl Context {
-    pub fn new(surface: Arc<wgpu::Surface<'static>>) -> Context {
+    pub fn new(surface: Arc<wgpu::Surface<'static>>, width: u32, height: u32) -> Context {
         Context {
             current_texture: None,
             device: None,
             surface: surface,
+            width,
+            height,
         }
     }
 
@@ -193,8 +205,8 @@ impl Context {
             &wgpu::SurfaceConfiguration {
                 usage: wgpu::TextureUsages::RENDER_ATTACHMENT,
                 format: serde_plain::from_str(&options.format).unwrap(),
-                width: 600,
-                height: 400,
+                width: self.width,
+                height: self.height,
                 present_mode: wgpu::PresentMode::AutoNoVsync,
                 alpha_mode: wgpu::CompositeAlphaMode::Opaque,
                 desired_maximum_frame_latency: 2,

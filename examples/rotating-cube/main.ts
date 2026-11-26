@@ -1,3 +1,4 @@
+import { mat4 } from "wgpu-matrix";
 import {
   Canvas as WebGPUCanvas,
   GPU,
@@ -5,6 +6,7 @@ import {
   type GPURenderPassDescriptor,
 } from "../../dist/index.js";
 import fs from "node:fs/promises";
+import path from "node:path";
 import {
   cubeVertexArray,
   cubeVertexSize,
@@ -30,6 +32,15 @@ const GPUBufferUsage = {
   QUERY_RESOLVE: 512,
 };
 
+const GPUTextureUsage = {
+  COPY_SRC: 0x01,
+  COPY_DST: 0x02,
+  TEXTURE_BINDING: 0x04,
+  STORAGE_BINDING: 0x08,
+  RENDER_ATTACHMENT: 0x10,
+  TRANSIENT_ATTACHMENT: 0x20,
+};
+
 interface Dimension {
   width: number;
   height: number;
@@ -38,9 +49,14 @@ interface Dimension {
 class Canvas {
   #webgpuCanvas: WebGPUCanvas;
   #context: Context | null = null;
+  width: number;
+  height: number;
 
   constructor(dimension?: Dimension) {
     this.#webgpuCanvas = new WebGPUCanvas(dimension);
+    // TODO: get width and height info from Rust
+    this.width = dimension?.width ?? 800;
+    this.height = dimension?.height ?? 600;
   }
 
   getContext(context: string) {
@@ -54,14 +70,20 @@ class Canvas {
 }
 
 const gpu = new GPU();
-const canvas = new Canvas();
+const canvas = new Canvas({ width: 800, height: 600 });
 const navigator = { gpu } as Navigator;
 
 async function createWebGPU({ navigator, canvas }: { navigator: Navigator; canvas: Canvas }) {
-  const basicVertWGSL = await fs.readFile("../shaders/basic.vert.wgsl", { encoding: "utf8" });
-  const vertexPositionColorWGSL = await fs.readFile("../shaders/vertexPositionColor.frag.wgsl", {
-    encoding: "utf8",
-  });
+  const basicVertWGSL = await fs.readFile(
+    path.resolve(import.meta.dirname, "../shaders/basic.vert.wgsl"),
+    { encoding: "utf8" },
+  );
+  const vertexPositionColorWGSL = await fs.readFile(
+    path.resolve(import.meta.dirname, "../shaders/vertexPositionColor.frag.wgsl"),
+    {
+      encoding: "utf8",
+    },
+  );
 
   const adapter = await navigator.gpu.requestAdapter();
   const device = await adapter?.requestDevice();
@@ -159,7 +181,6 @@ async function createWebGPU({ navigator, canvas }: { navigator: Navigator; canva
     colorAttachments: [
       {
         view: undefined, // Assigned later
-
         clearValue: [0.5, 0.5, 0.5, 1.0],
         loadOp: "clear",
         storeOp: "store",
@@ -167,7 +188,6 @@ async function createWebGPU({ navigator, canvas }: { navigator: Navigator; canva
     ],
     depthStencilAttachment: {
       view: depthTexture.createView(),
-
       depthClearValue: 1.0,
       depthLoadOp: "clear",
       depthStoreOp: "store",
@@ -200,7 +220,7 @@ async function createWebGPU({ navigator, canvas }: { navigator: Navigator; canva
     device.queue.writeBuffer(
       uniformBuffer,
       0,
-      transformationMatrix.buffer,
+      transformationMatrix,
       transformationMatrix.byteOffset,
       transformationMatrix.byteLength,
     );
