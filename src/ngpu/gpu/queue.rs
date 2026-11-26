@@ -1,4 +1,8 @@
-use super::{GPUBuffer, GPUCommandBuffer};
+use super::{GPUBuffer, GPUCommandBuffer, GPUExtent3D, GPUTexture};
+use napi::{
+    Either,
+    bindgen_prelude::{ArrayBuffer, ClassInstance},
+};
 use napi_derive::napi;
 use std::sync::Arc;
 
@@ -26,5 +30,84 @@ impl GPUQueue {
     ) {
         self.0
             .write_buffer(&buffer.buffer, buffer_offset as u64, &data);
+    }
+
+    #[napi]
+    pub fn write_texture(
+        &self,
+        destination: GPUTexelCopyTextureInfo,
+        data: ArrayBuffer,
+        layout: GPUTexelCopyBufferLayout,
+        size: GPUExtent3D,
+    ) -> anyhow::Result<()> {
+        let destination = wgpu::TexelCopyTextureInfo::try_from(&destination)?;
+        let size = wgpu::Extent3d::try_from(size)?;
+        let layout = wgpu::TexelCopyBufferLayout::try_from(layout)?;
+        let data = data.as_ref();
+
+        self.0.write_texture(destination, data, layout, size);
+
+        Ok(())
+    }
+}
+
+#[napi(object, js_name = "GPUTexelCopyTextureInfo")]
+pub struct GPUTexelCopyTextureInfo {
+    pub texture: ClassInstance<'static, GPUTexture>,
+    pub mip_level: Option<u32>,
+    pub origin: Option<Either<Vec<u32>, GPUOrigin3D>>,
+    pub aspect: Option<String>,
+}
+
+impl<'a> TryFrom<&'a GPUTexelCopyTextureInfo> for wgpu::TexelCopyTextureInfo<'a> {
+    type Error = anyhow::Error;
+
+    fn try_from(value: &'a GPUTexelCopyTextureInfo) -> Result<Self, Self::Error> {
+        Ok(Self {
+            texture: &value.texture.as_ref().0,
+            mip_level: value.mip_level.unwrap_or(0),
+            aspect: serde_plain::from_str(&value.aspect.as_ref().unwrap_or(&"all".to_string()))?,
+            origin: match value.origin.as_ref() {
+                None => wgpu::Origin3d { x: 0, y: 0, z: 0 },
+                Some(origin) => match origin {
+                    Either::A(v) => wgpu::Origin3d {
+                        x: *v.get(0).unwrap_or(&0),
+                        y: *v.get(1).unwrap_or(&0),
+                        z: *v.get(2).unwrap_or(&0),
+                    },
+                    Either::B(v) => wgpu::Origin3d {
+                        x: v.x.unwrap_or(0),
+                        y: v.y.unwrap_or(0),
+                        z: v.z.unwrap_or(0),
+                    },
+                },
+            },
+        })
+    }
+}
+
+#[napi(object, js_name = "GPUOrigin3D")]
+pub struct GPUOrigin3D {
+    pub x: Option<u32>,
+    pub y: Option<u32>,
+    pub z: Option<u32>,
+}
+
+#[napi(object, js_name = "GPUTexelCopyTextureInfo")]
+pub struct GPUTexelCopyBufferLayout {
+    pub offset: Option<u32>,
+    pub bytes_per_row: Option<u32>,
+    pub rows_per_image: Option<u32>,
+}
+
+impl TryFrom<GPUTexelCopyBufferLayout> for wgpu::TexelCopyBufferLayout {
+    type Error = anyhow::Error;
+
+    fn try_from(value: GPUTexelCopyBufferLayout) -> Result<Self, Self::Error> {
+        Ok(Self {
+            offset: value.offset.unwrap_or(0) as u64,
+            bytes_per_row: value.bytes_per_row,
+            rows_per_image: value.rows_per_image,
+        })
     }
 }

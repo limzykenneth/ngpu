@@ -50,13 +50,7 @@ impl GPUDevice {
                 b.attributes
                     .iter()
                     .map(|attr| wgpu::VertexAttribute {
-                        format: match attr.format.as_str() {
-                            // NOTE: refactor to support all available formats
-                            "float32x2" => wgpu::VertexFormat::Float32x2,
-                            "float32x3" => wgpu::VertexFormat::Float32x3,
-                            "float32x4" => wgpu::VertexFormat::Float32x4,
-                            _ => panic!("Unsupported vertex format"),
-                        },
+                        format: serde_plain::from_str(attr.format.as_str()).unwrap(),
                         offset: attr.offset as u64,
                         shader_location: attr.shader_location,
                     })
