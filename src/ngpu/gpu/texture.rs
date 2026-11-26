@@ -60,8 +60,8 @@ pub struct GPUTextureDescriptor {
 #[napi(object, js_name = "GPUExtent3D")]
 pub struct GPUExtent3D {
     pub width: u32,
-    pub height: u32,
-    pub depth_or_array_layers: u32,
+    pub height: Option<u32>,
+    pub depth_or_array_layers: Option<u32>,
 }
 
 impl TryFrom<GPUExtent3D> for wgpu::Extent3d {
@@ -70,8 +70,8 @@ impl TryFrom<GPUExtent3D> for wgpu::Extent3d {
     fn try_from(value: GPUExtent3D) -> Result<Self, Self::Error> {
         Ok(Self {
             width: value.width,
-            height: value.height,
-            depth_or_array_layers: value.depth_or_array_layers,
+            height: value.height.unwrap_or(1),
+            depth_or_array_layers: value.depth_or_array_layers.unwrap_or(1),
         })
     }
 }

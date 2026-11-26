@@ -1,4 +1,4 @@
-use crate::ngpu::gpu::texture::GPUTexture;
+use crate::ngpu::gpu::{sampler::GPUSampler, texture::GPUTexture};
 
 use super::{
     GPUBindGroup, GPUBindGroupDescriptor, GPUBindGroupLayout, GPUBindGroupLayoutDescriptor,
@@ -267,7 +267,12 @@ impl GPUDevice {
     pub fn create_query_set(&self) {}
 
     #[napi]
-    pub fn create_sampler(&self) {}
+    pub fn create_sampler(&self, descriptor: GPUSamplerDescriptor) -> anyhow::Result<GPUSampler> {
+        let descriptor = wgpu::SamplerDescriptor::try_from(&descriptor)?;
+        let sampler = self.device.create_sampler(&descriptor);
+
+        Ok(GPUSampler(sampler))
+    }
 
     #[napi]
     pub fn create_texture(&self, descriptor: GPUTextureDescriptor) -> anyhow::Result<GPUTexture> {
@@ -297,5 +302,81 @@ impl GPUDevice {
         };
 
         Ok(GPUTexture(self.device.create_texture(&descriptor)))
+    }
+}
+
+#[napi(object, js_name = "GPUSamplerDescriptor")]
+pub struct GPUSamplerDescriptor {
+    pub address_mode_u: Option<String>,
+    pub address_mode_v: Option<String>,
+    pub address_mode_w: Option<String>,
+    pub compare: Option<String>,
+    pub label: Option<String>,
+    pub lod_min_clamp: Option<f64>,
+    pub lod_max_clamp: Option<f64>,
+    pub max_anisotropy: Option<u16>,
+    pub mag_filter: Option<String>,
+    pub min_filter: Option<String>,
+    pub mipmap_filter: Option<String>,
+}
+
+impl<'a> TryFrom<&'a GPUSamplerDescriptor> for wgpu::SamplerDescriptor<'a> {
+    type Error = anyhow::Error;
+
+    fn try_from(value: &'a GPUSamplerDescriptor) -> Result<Self, Self::Error> {
+        Ok(Self {
+            label: value.label.as_deref(),
+            address_mode_u: serde_plain::from_str(
+                value
+                    .address_mode_u
+                    .as_ref()
+                    .unwrap_or(&"clamp-to-edge".to_string())
+                    .as_str(),
+            )?,
+            address_mode_v: serde_plain::from_str(
+                value
+                    .address_mode_v
+                    .as_ref()
+                    .unwrap_or(&"clamp-to-edge".to_string())
+                    .as_str(),
+            )?,
+            address_mode_w: serde_plain::from_str(
+                value
+                    .address_mode_w
+                    .as_ref()
+                    .unwrap_or(&"clamp-to-edge".to_string())
+                    .as_str(),
+            )?,
+            mag_filter: serde_plain::from_str(
+                value
+                    .mag_filter
+                    .as_ref()
+                    .unwrap_or(&"nearest".to_string())
+                    .as_str(),
+            )?,
+            min_filter: serde_plain::from_str(
+                value
+                    .min_filter
+                    .as_ref()
+                    .unwrap_or(&"nearest".to_string())
+                    .as_str(),
+            )?,
+            mipmap_filter: serde_plain::from_str(
+                value
+                    .mipmap_filter
+                    .as_ref()
+                    .unwrap_or(&"nearest".to_string())
+                    .as_str(),
+            )?,
+            lod_min_clamp: value.lod_min_clamp.unwrap_or(0.0) as f32,
+            lod_max_clamp: value.lod_max_clamp.unwrap_or(0.0) as f32,
+            compare: match value.compare.as_ref() {
+                None => None,
+                Some(v) => Some(serde_plain::from_str(v.as_str())?),
+            },
+            anisotropy_clamp: value.max_anisotropy.unwrap_or(1),
+            // WebGPU does not have this option
+            border_color: None,
+        })
     }
 }
