@@ -37,9 +37,11 @@ pub struct GPUPipelineLayoutDescriptor {
 
 #[napi(object, js_name = "GPUPrimitiveState")]
 pub struct GPUPrimitiveState {
-    // TODO: more fields that needs implementation
     pub topology: Option<String>,
     pub cull_mode: Option<String>,
+    pub strip_index_format: Option<String>,
+    pub front_face: Option<String>,
+    pub unclipped_depth: Option<bool>,
 }
 
 #[napi(object, js_name = "GPUVertexState")]

@@ -119,8 +119,17 @@ impl GPUDevice {
                         _ => anyhow::bail!("Invalid cull mode"),
                     },
                 },
-                front_face: wgpu::FrontFace::Ccw,
-                strip_index_format: None,
+                front_face: serde_plain::from_str(
+                    &primitive
+                        .front_face
+                        .as_ref()
+                        .unwrap_or(&"ccw".to_string())
+                        .as_str(),
+                )?,
+                strip_index_format: match &primitive.strip_index_format {
+                    None => None,
+                    Some(format) => Some(serde_plain::from_str(&format.as_str())?),
+                },
                 topology: match &primitive.topology {
                     Some(topology) => match topology.as_str() {
                         "line-list" => wgpu::PrimitiveTopology::LineList,
@@ -132,7 +141,7 @@ impl GPUDevice {
                     },
                     None => wgpu::PrimitiveTopology::TriangleList,
                 },
-                unclipped_depth: false,
+                unclipped_depth: primitive.unclipped_depth.unwrap_or(false),
                 polygon_mode: wgpu::PolygonMode::Fill,
                 conservative: false,
             }
