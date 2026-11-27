@@ -464,11 +464,22 @@ impl GPURenderPassEncoder {
         &mut self,
         index: u32,
         bind_group: ClassInstance<GPUBindGroup>,
-        dynamic_offsets: Option<u32>,
+        dynamic_offsets: Option<napi::bindgen_prelude::Uint32Array>,
+        dynamic_offsets_start: Option<u32>,
         dynamic_offsets_length: Option<u32>,
     ) {
         if let Some(render_pass) = &mut self.render_pass {
-            render_pass.set_bind_group(index, &bind_group.as_ref().0, &[]);
+            let dynamic_offsets: &[u32] = match dynamic_offsets {
+                None => &[],
+                Some(v) => {
+                    let dynamic_offsets_start = dynamic_offsets_start.unwrap_or(0) as usize;
+                    let dynamic_offsets_end = dynamic_offsets_length
+                        .unwrap_or(v.len() as u32 - dynamic_offsets_start as u32)
+                        as usize;
+                    &v.to_vec()[dynamic_offsets_start..dynamic_offsets_end]
+                }
+            };
+            render_pass.set_bind_group(index, &bind_group.as_ref().0, dynamic_offsets);
         } else {
             panic!("Cannot operate when render pass not initialize");
         }
