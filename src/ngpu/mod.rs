@@ -119,9 +119,9 @@ impl ApplicationHandler for Canvas {
                 let win = event_loop
                     .create_window(attrs)
                     .expect("Failed to create winit window");
-                let physical_size = win.inner_size();
-                self.width = Some(physical_size.width);
-                self.height = Some(physical_size.height);
+                let logical_size = win.inner_size().to_logical(win.scale_factor());
+                self.width = Some(logical_size.width);
+                self.height = Some(logical_size.height);
                 self.window = Some(Arc::new(win));
             }
         }
