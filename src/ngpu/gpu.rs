@@ -171,12 +171,22 @@ impl GPUCommandEncoder {
             }),
         };
 
+        let occlusion_query_set = match &descriptor.occlusion_query_set {
+            None => None,
+            Some(v) => Some(&v.as_ref().0),
+        };
+
+        let timestamp_writes = match &descriptor.timestamp_writes {
+            None => None,
+            Some(v) => Some(wgpu::RenderPassTimestampWrites::try_from(v)?),
+        };
+
         let descriptor = wgpu::RenderPassDescriptor {
             label: Some("Render Pass"),
             color_attachments: &color_attachments,
-            depth_stencil_attachment: depth_stencil_attachment,
-            occlusion_query_set: None,
-            timestamp_writes: None,
+            depth_stencil_attachment,
+            occlusion_query_set,
+            timestamp_writes,
             multiview_mask: None,
         };
 
@@ -311,8 +321,30 @@ pub struct GPURenderPassDescriptor {
     pub label: Option<String>,
     pub color_attachments: Vec<GPURenderPassColorAttachment>,
     pub depth_stencil_attachment: Option<GPURenderPassDepthStencilAttachment>,
-    // pub timestamp_writes: Option<wgpu::RenderPassTimestampWrites>,
-    // pub occlusion_query_set: Option<wgpu::QuerySet>,
+    pub timestamp_writes: Option<GPURenderPassTimestampWrite>,
+    pub occlusion_query_set: Option<ClassInstance<'static, GPUQuerySet>>,
+}
+
+#[napi(js_name = "GPUQuerySet")]
+pub struct GPUQuerySet(#[napi(skip)] pub wgpu::QuerySet);
+
+#[napi(object, js_name = "GPURenderPassTimestampWrite")]
+pub struct GPURenderPassTimestampWrite {
+    pub query_set: ClassInstance<'static, GPUQuerySet>,
+    pub beginning_of_pass_write_index: Option<u32>,
+    pub end_of_pass_write_index: Option<u32>,
+}
+
+impl<'a> TryFrom<&'a GPURenderPassTimestampWrite> for wgpu::RenderPassTimestampWrites<'a> {
+    type Error = anyhow::Error;
+
+    fn try_from(value: &'a GPURenderPassTimestampWrite) -> Result<Self, Self::Error> {
+        Ok(Self {
+            query_set: &value.query_set.as_ref().0,
+            beginning_of_pass_write_index: value.beginning_of_pass_write_index,
+            end_of_pass_write_index: value.end_of_pass_write_index,
+        })
+    }
 }
 
 #[napi(object, js_name = "GPURenderPassDepthStencilAttachment")]
