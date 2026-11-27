@@ -3,7 +3,7 @@ use std::num::NonZero;
 use super::{
     GPUBuffer, GPUBufferBinding, GPUExternalTexture, GPUSampler, GPUTexture, GPUTextureView,
 };
-use napi::bindgen_prelude::{ClassInstance, Either5};
+use napi::bindgen_prelude::{ClassInstance, Either5, Either6};
 use napi_derive::napi;
 
 #[napi(js_name = "GPUBindGroup")]
@@ -19,14 +19,13 @@ pub struct GPUBindGroupDescriptor {
 #[napi(object, js_name = "GPUBindGroupEntry")]
 pub struct GPUBindGroupEntry {
     pub binding: u32,
-    pub resource: napi::bindgen_prelude::Either5<
+    pub resource: Either6<
         GPUBufferBinding<'static>,
         ClassInstance<'static, GPUBuffer>,
         ClassInstance<'static, GPUExternalTexture>,
         ClassInstance<'static, GPUTextureView>,
-        // TODO
-        // ClassInstance<'static, GPUTexture>,
         ClassInstance<'static, GPUSampler>,
+        ClassInstance<'static, GPUTexture>,
     >,
 }
 

@@ -6,7 +6,7 @@ use super::{
     GPUPipelineLayoutDescriptor, GPUQueue, GPURenderPipeline, GPURenderPipelineDescriptor,
     GPUShaderModule, GPUShaderModuleDescriptor, GPUTextureDescriptor,
 };
-use napi::bindgen_prelude::{Either, Either5};
+use napi::bindgen_prelude::{Either, Either6};
 use napi_derive::napi;
 use std::sync::Arc;
 
@@ -215,16 +215,21 @@ impl GPUDevice {
 
     #[napi]
     pub fn create_bind_group(&self, descriptor: GPUBindGroupDescriptor) -> GPUBindGroup {
+        let mut temp_views = vec![None; descriptor.entries.len()];
         let resources: Vec<wgpu::BindingResource> = descriptor
             .entries
             .iter()
-            .map(|entry| match &entry.resource {
-                // TODO: still need to implement for GPUTexture
-                Either5::A(v) => wgpu::BindingResource::try_from(v).unwrap(),
-                Either5::B(v) => wgpu::BindingResource::try_from(v.as_ref()).unwrap(),
-                Either5::C(v) => wgpu::BindingResource::try_from(v.as_ref()).unwrap(),
-                Either5::D(v) => wgpu::BindingResource::try_from(v.as_ref()).unwrap(),
-                Either5::E(v) => wgpu::BindingResource::try_from(v.as_ref()).unwrap(),
+            .zip(&mut temp_views)
+            .map(|(entry, slot)| match &entry.resource {
+                Either6::A(v) => wgpu::BindingResource::try_from(v).unwrap(),
+                Either6::B(v) => wgpu::BindingResource::try_from(v.as_ref()).unwrap(),
+                Either6::C(v) => wgpu::BindingResource::try_from(v.as_ref()).unwrap(),
+                Either6::D(v) => wgpu::BindingResource::try_from(v.as_ref()).unwrap(),
+                Either6::E(v) => wgpu::BindingResource::try_from(v.as_ref()).unwrap(),
+                Either6::F(v) => {
+                    let view = slot.insert(v.create_view().0);
+                    wgpu::BindingResource::TextureView(view)
+                }
             })
             .collect();
         let entries: Vec<wgpu::BindGroupEntry> = descriptor

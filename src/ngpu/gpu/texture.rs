@@ -4,16 +4,6 @@ use napi_derive::napi;
 #[napi(js_name = "GPUTexture")]
 pub struct GPUTexture(#[napi(skip)] pub wgpu::Texture);
 
-// NOTE: Lifetime not long enough
-// impl<'a> TryFrom<&'a GPUTexture> for wgpu::BindingResource<'a> {
-//     type Error = anyhow::Error;
-//
-//     fn try_from(value: &'a GPUTexture) -> Result<Self, Self::Error> {
-//         let texture_view = value.create_view();
-//         Ok(Self::TextureView(&texture_view.0))
-//     }
-// }
-
 #[napi]
 impl GPUTexture {
     #[napi]
