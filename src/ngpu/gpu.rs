@@ -14,7 +14,10 @@ use bind_group::*;
 use buffer::*;
 use color::*;
 use device::*;
-use napi::{Either, bindgen_prelude::ClassInstance};
+use napi::{
+    Either,
+    bindgen_prelude::{ClassInstance, FnArgs},
+};
 use napi_derive::napi;
 use queue::*;
 use render_pipeline::*;
@@ -186,19 +189,112 @@ impl GPUCommandEncoder {
     }
 
     #[napi]
-    pub fn clear_buffer() {}
+    pub fn clear_buffer(
+        &mut self,
+        buffer: ClassInstance<GPUBuffer>,
+        offset: Option<u32>,
+        size: Option<u32>,
+    ) {
+        let offset = offset.unwrap_or(0);
+        self.0.as_mut().unwrap().clear_buffer(
+            &buffer.as_ref().buffer,
+            offset as u64,
+            size.as_ref().map(|&s| s as u64),
+        );
+    }
 
     #[napi]
-    pub fn copy_buffer_to_buffer() {}
+    pub fn copy_buffer_to_buffer(
+        &mut self,
+        source: ClassInstance<GPUBuffer>,
+        source_offset: Either<ClassInstance<GPUBuffer>, u32>,
+        destination: Option<Either<u32, ClassInstance<GPUBuffer>>>,
+        destination_offset: Option<u32>,
+        size: Option<u32>,
+    ) {
+        let source_buffer = &source.as_ref().buffer;
+        let source_buffer_offset = match source_offset {
+            Either::A(_) => 0,
+            Either::B(v) => v,
+        } as u64;
+        let destination_buffer = &match source_offset {
+            Either::A(v) => v.as_ref().buffer.clone(),
+            Either::B(_) => match destination.unwrap() {
+                Either::A(_) => panic!("Destination buffer not provided"),
+                Either::B(v) => v.as_ref().buffer.clone(),
+            },
+        };
+        let destination_buffer_offset = match destination_offset {
+            Some(v) => v,
+            None => 0,
+        } as u64;
+        let copy_size = size.as_ref().map(|&s| s as u64);
+
+        self.0.as_mut().unwrap().copy_buffer_to_buffer(
+            source_buffer,
+            source_buffer_offset,
+            destination_buffer,
+            destination_buffer_offset,
+            copy_size,
+        );
+    }
 
     #[napi]
-    pub fn copy_buffer_to_texture() {}
+    pub fn copy_buffer_to_texture(
+        &mut self,
+        source: GPUTexelCopyBufferInfo,
+        destination: GPUTexelCopyTextureInfo,
+        copy_size: GPUExtent3D,
+    ) -> anyhow::Result<()> {
+        let source = wgpu::TexelCopyBufferInfo::try_from(&source)?;
+        let destination = wgpu::TexelCopyTextureInfo::try_from(&destination)?;
+        let copy_size = wgpu::Extent3d::try_from(copy_size)?;
+
+        self.0
+            .as_mut()
+            .unwrap()
+            .copy_buffer_to_texture(source, destination, copy_size);
+
+        Ok(())
+    }
 
     #[napi]
-    pub fn copy_texture_to_texture() {}
+    pub fn copy_texture_to_buffer(
+        &mut self,
+        source: GPUTexelCopyTextureInfo,
+        destination: GPUTexelCopyBufferInfo,
+        copy_size: GPUExtent3D,
+    ) -> anyhow::Result<()> {
+        let source = wgpu::TexelCopyTextureInfo::try_from(&source)?;
+        let destination = wgpu::TexelCopyBufferInfo::try_from(&destination)?;
+        let copy_size = wgpu::Extent3d::try_from(copy_size)?;
+
+        self.0
+            .as_mut()
+            .unwrap()
+            .copy_texture_to_buffer(source, destination, copy_size);
+
+        Ok(())
+    }
 
     #[napi]
-    pub fn copy_texture_to_buffer() {}
+    pub fn copy_texture_to_texture(
+        &mut self,
+        source: GPUTexelCopyTextureInfo,
+        destination: GPUTexelCopyTextureInfo,
+        copy_size: GPUExtent3D,
+    ) -> anyhow::Result<()> {
+        let source = wgpu::TexelCopyTextureInfo::try_from(&source)?;
+        let destination = wgpu::TexelCopyTextureInfo::try_from(&destination)?;
+        let copy_size = wgpu::Extent3d::try_from(copy_size)?;
+
+        self.0
+            .as_mut()
+            .unwrap()
+            .copy_texture_to_texture(source, destination, copy_size);
+
+        Ok(())
+    }
 
     #[napi]
     pub fn finish(&mut self) -> anyhow::Result<GPUCommandBuffer> {
@@ -352,5 +448,65 @@ impl GPURenderPassEncoder {
     #[napi]
     pub fn end(&mut self) {
         self.render_pass.take();
+    }
+}
+
+#[napi(object, js_name = "GPUTexelCopyBufferInfo")]
+pub struct GPUTexelCopyBufferInfo {
+    pub buffer: ClassInstance<'static, GPUBuffer>,
+    pub offset: Option<u32>,
+    pub bytes_per_row: Option<u32>,
+    pub rows_per_image: Option<u32>,
+}
+
+impl<'a> TryFrom<&'a GPUTexelCopyBufferInfo> for wgpu::TexelCopyBufferInfo<'a> {
+    type Error = anyhow::Error;
+
+    fn try_from(value: &'a GPUTexelCopyBufferInfo) -> Result<Self, Self::Error> {
+        Ok(Self {
+            buffer: &value.buffer.as_ref().buffer,
+            layout: wgpu::TexelCopyBufferLayout {
+                offset: value.offset.unwrap_or(0) as u64,
+                bytes_per_row: value.bytes_per_row,
+                rows_per_image: value.rows_per_image,
+            },
+        })
+    }
+}
+
+#[napi(object, js_name = "GPUTexelCopyTextureInfo")]
+pub struct GPUTexelCopyTextureInfo {
+    pub aspect: Option<String>,
+    pub mip_level: Option<u32>,
+    pub origin: Option<Either<Vec<u32>, GPUOrigin3D>>,
+    pub texture: ClassInstance<'static, GPUTexture>,
+}
+
+impl<'a> TryFrom<&'a GPUTexelCopyTextureInfo> for wgpu::TexelCopyTextureInfo<'a> {
+    type Error = anyhow::Error;
+
+    fn try_from(value: &'a GPUTexelCopyTextureInfo) -> Result<Self, Self::Error> {
+        Ok(Self {
+            texture: &value.texture.as_ref().0,
+            mip_level: value.mip_level.unwrap_or(0),
+            aspect: serde_plain::from_str(
+                value.aspect.as_ref().unwrap_or(&"all".to_string()).as_str(),
+            )?,
+            origin: match value.origin.as_ref() {
+                None => wgpu::Origin3d { x: 0, y: 0, z: 0 },
+                Some(origin) => match origin {
+                    Either::A(v) => wgpu::Origin3d {
+                        x: *v.get(0).unwrap_or(&0),
+                        y: *v.get(1).unwrap_or(&0),
+                        z: *v.get(2).unwrap_or(&0),
+                    },
+                    Either::B(v) => wgpu::Origin3d {
+                        x: v.x.unwrap_or(0),
+                        y: v.y.unwrap_or(0),
+                        z: v.z.unwrap_or(0),
+                    },
+                },
+            },
+        })
     }
 }
