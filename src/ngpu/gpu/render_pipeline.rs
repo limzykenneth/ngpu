@@ -1,6 +1,7 @@
 use super::{GPUBindGroupLayout, GPUColorTargetState, GPUShaderModule};
 use napi::bindgen_prelude::{ClassInstance, Either};
 use napi_derive::napi;
+use std::collections::HashMap;
 
 #[napi(js_name = "GPURenderPipeline")]
 pub struct GPURenderPipeline(#[napi(skip)] pub wgpu::RenderPipeline);
@@ -49,8 +50,7 @@ pub struct GPUVertexState {
     pub module: ClassInstance<'static, GPUShaderModule>,
     pub entry_point: Option<String>,
     pub buffers: Option<Vec<GPUVertexBufferLayout>>,
-    // TODO
-    // pub constants: Option<>,
+    pub constants: Option<HashMap<String, f64>>,
 }
 
 #[derive(Clone)]

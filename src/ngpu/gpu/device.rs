@@ -76,12 +76,23 @@ impl GPUDevice {
             })
             .collect();
 
+        let constants: Vec<(&str, f64)> = descriptor
+            .vertex
+            .constants
+            .as_ref()
+            .map(|map| map.iter().map(|(k, v)| (k.as_str(), *v)).collect())
+            .unwrap_or_default();
         let vertex = wgpu::VertexState {
             module: &descriptor.vertex.module.0,
             entry_point: descriptor.vertex.entry_point.as_deref(),
             buffers: buffers.as_slice(),
-            // TODO
-            compilation_options: wgpu::PipelineCompilationOptions::default(),
+            compilation_options: match &descriptor.vertex.constants {
+                Some(_) => wgpu::PipelineCompilationOptions {
+                    constants: &constants,
+                    zero_initialize_workgroup_memory: true,
+                },
+                None => wgpu::PipelineCompilationOptions::default(),
+            },
         };
         let mut fragment_targets = vec![];
         let fragment = if let Some(fragment) = &descriptor.fragment {
