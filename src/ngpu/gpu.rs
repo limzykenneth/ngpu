@@ -14,10 +14,7 @@ use bind_group::*;
 use buffer::*;
 use color::*;
 use device::*;
-use napi::{
-    Either,
-    bindgen_prelude::{ClassInstance, FnArgs},
-};
+use napi::{Either, bindgen_prelude::ClassInstance};
 use napi_derive::napi;
 use queue::*;
 use render_pipeline::*;
@@ -137,7 +134,7 @@ impl GPUCommandEncoder {
                     Either::A(ref v) => &v.as_ref().create_view().0,
                     Either::B(ref v) => &v.as_ref().0,
                 },
-                depth_ops: match (value.depth_load_op != None && value.depth_store_op != None) {
+                depth_ops: match value.depth_load_op != None && value.depth_store_op != None {
                     false => None,
                     true => Some(wgpu::Operations {
                         load: match value.depth_load_op.as_ref().unwrap().as_str() {
@@ -152,8 +149,7 @@ impl GPUCommandEncoder {
                         },
                     }),
                 },
-                stencil_ops: match (value.stencil_load_op != None && value.stencil_store_op != None)
-                {
+                stencil_ops: match value.stencil_load_op != None && value.stencil_store_op != None {
                     false => None,
                     true => Some(wgpu::Operations {
                         load: match value.stencil_load_op.as_ref().unwrap().as_str() {

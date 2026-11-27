@@ -1,20 +1,12 @@
-use napi::bindgen_prelude::{ArrayBuffer, ClassInstance, Env, Reference};
+use napi::bindgen_prelude::{ArrayBuffer, ClassInstance, Env};
 use napi_derive::napi;
 use std::num::NonZero;
 use std::ops::Bound;
-
-// struct StagedRange {
-//     offset: u64,
-//     size: u64,
-//     buffer: Reference<ArrayBuffer>,
-// }
 
 #[napi(js_name = "GPUBuffer")]
 pub struct GPUBuffer {
     #[napi(skip)]
     pub buffer: wgpu::Buffer,
-    // #[napi(skip)]
-    // pub staged_ranges: Reference<ArrayBuffer<'static>>,
 }
 
 #[napi]
@@ -39,8 +31,7 @@ impl GPUBuffer {
         let ptr = buffer_view.slice(..).as_raw_ptr().as_ptr() as *mut u8;
         let len = buffer_view.len();
         let ab = unsafe { ArrayBuffer::from_external(&env, ptr, len, (), |_, _| {})? };
-        // Ok(GPUBufferView(self.0.get_mapped_range(bounds)?))
-        // Ok(())
+
         Ok(ab)
     }
 
