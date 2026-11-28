@@ -1,7 +1,7 @@
 use super::{GPUBuffer, GPUCommandBuffer, GPUExtent3D, GPUTexture};
 use napi::{
     Either,
-    bindgen_prelude::{ArrayBuffer, ClassInstance},
+    bindgen_prelude::{ArrayBuffer, Buffer, BufferSlice, ClassInstance},
 };
 use napi_derive::napi;
 use std::sync::Arc;
@@ -23,13 +23,13 @@ impl GPUQueue {
         buffer: &GPUBuffer,
         buffer_offset: u32,
         // NOTE: This needs a bit more test of what is the right type
-        data: napi::bindgen_prelude::Buffer,
+        data: BufferSlice,
         // NOTE: Not sure if it is a problem queue don't take all options
         _data_offset: Option<u32>,
         _size: Option<u32>,
     ) {
         self.0
-            .write_buffer(&buffer.buffer, buffer_offset as u64, &data);
+            .write_buffer(&buffer.buffer, buffer_offset as u64, &data.as_ref());
     }
 
     #[napi]
