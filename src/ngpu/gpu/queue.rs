@@ -1,7 +1,7 @@
 use super::{GPUBuffer, GPUCommandBuffer, GPUExtent3D, GPUTexture};
 use napi::{
     Either,
-    bindgen_prelude::{ArrayBuffer, Buffer, BufferSlice, ClassInstance},
+    bindgen_prelude::{ArrayBuffer, BufferSlice, ClassInstance},
 };
 use napi_derive::napi;
 use std::sync::Arc;

@@ -1,9 +1,4 @@
-import {
-  Canvas as WebGPUCanvas,
-  GPU,
-  type Context,
-  type GPURenderPassDescriptor,
-} from "../../dist/index.js";
+import { Canvas, gpu, GPUBufferUsage, type GPU } from "../../dist/main.mjs";
 import fs from "node:fs/promises";
 import path from "node:path";
 
@@ -11,43 +6,6 @@ interface Navigator {
   gpu: GPU;
 }
 
-const GPUBufferUsage = {
-  MAP_READ: 1,
-  MAP_WRITE: 2,
-  COPY_SRC: 4,
-  COPY_DST: 8,
-  INDEX: 16,
-  VERTEX: 32,
-  UNIFORM: 64,
-  STORAGE: 128,
-  INDIRECT: 256,
-  QUERY_RESOLVE: 512,
-};
-
-interface Dimension {
-  width: number;
-  height: number;
-}
-
-class Canvas {
-  #webgpuCanvas: WebGPUCanvas;
-  #context: Context | null = null;
-
-  constructor(dimension?: Dimension) {
-    this.#webgpuCanvas = new WebGPUCanvas(dimension);
-  }
-
-  getContext(context: string) {
-    this.#context = this.#webgpuCanvas.getWebgpuContext(gpu);
-    return this.#context;
-  }
-
-  poll() {
-    return this.#webgpuCanvas.poll();
-  }
-}
-
-const gpu = new GPU();
 const canvas = new Canvas();
 const navigator = { gpu } as Navigator;
 

@@ -183,13 +183,6 @@ overrides:
 importers:
 
   .:
-    dependencies:
-      pngjs:
-        specifier: ^7.0.0
-        version: 7.0.0
-      wgpu-matrix:
-        specifier: ^3.4.2
-        version: 3.4.2
     devDependencies:
       '@napi-rs/cli':
         specifier: ^3.10.12
@@ -203,9 +196,15 @@ importers:
       node:
         specifier: runtime:26.13.1
         version: runtime:26.13.1
+      pngjs:
+        specifier: ^7.0.0
+        version: 7.0.0
       vite-plus:
         specifier: 'catalog:'
         version: 1.7.0(@types/node@26.6.6)(@vitest/ui@5.1.0)(typescript@6.0.3)
+      wgpu-matrix:
+        specifier: ^3.4.2
+        version: 3.4.2
 
 packages:
 

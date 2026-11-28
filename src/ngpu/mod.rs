@@ -1,17 +1,17 @@
 pub mod gpu;
 
 use gpu::{GPU, device::GPUDevice, texture::GPUTexture};
-use napi::bindgen_prelude::{ClassInstance, Env, JavaScriptClassExt, Reference};
+use napi::bindgen_prelude::{ClassInstance, Env, FunctionRef, JavaScriptClassExt, Reference};
 use napi_derive::napi;
-use std::cell::RefCell;
 use std::sync::Arc;
 use std::time::Duration;
+use std::{cell::RefCell, collections::HashMap};
 
 use winit::{
     application::ApplicationHandler,
+    dpi::LogicalPosition,
     event::*,
     event_loop::{ActiveEventLoop, ControlFlow, EventLoop},
-    keyboard::{KeyCode, PhysicalKey},
     platform::pump_events::{EventLoopExtPumpEvents, PumpStatus},
     window::{Window, WindowAttributes},
 };
@@ -49,6 +49,9 @@ pub struct Canvas {
     context: Option<Reference<Context>>,
     pub width: Option<u32>,
     pub height: Option<u32>,
+    cursor_position: Option<LogicalPosition<u32>>,
+    event_handlers: HashMap<String, Vec<FunctionRef<(), ()>>>,
+    current_env: Option<Env>,
 }
 
 #[napi]
@@ -68,6 +71,9 @@ impl Canvas {
             context: None,
             width: None,
             height: None,
+            cursor_position: None,
+            event_handlers: HashMap::new(),
+            current_env: None,
         };
 
         with_event_loop(|el| {
@@ -78,7 +84,7 @@ impl Canvas {
     }
 
     #[napi]
-    pub fn poll(&mut self) -> bool {
+    pub fn poll(&mut self, env: Env) -> bool {
         if self.closed {
             return false;
         }
@@ -88,7 +94,9 @@ impl Canvas {
         }
 
         with_event_loop(|el| {
+            self.current_env = Some(env);
             let status = el.pump_app_events(Some(Duration::ZERO), self);
+            self.current_env = None;
             matches!(status, PumpStatus::Continue) && !self.closed
         })
     }
@@ -109,6 +117,20 @@ impl Canvas {
         self.context = Some(context.clone(*env)?);
 
         Ok(context)
+    }
+
+    #[napi]
+    pub fn add_event_listener(&mut self, event_type: String, callback: FunctionRef<(), ()>) {
+        // self.click_callbacks.push(callback);
+        match self.event_handlers.get(&event_type) {
+            None => {
+                self.event_handlers.insert(event_type.clone(), vec![]);
+            }
+            _ => (),
+        };
+
+        let handlers = self.event_handlers.get_mut(&event_type).unwrap();
+        handlers.push(callback);
     }
 }
 
@@ -164,6 +186,70 @@ impl ApplicationHandler for Canvas {
                 //     }
                 // }
                 self.window.as_ref().unwrap().request_redraw();
+            }
+            WindowEvent::CursorMoved {
+                device_id: _,
+                position,
+            } => {
+                let logical_position: LogicalPosition<u32> =
+                    position.to_logical(win.scale_factor());
+                self.cursor_position = Some(logical_position);
+            }
+            WindowEvent::MouseInput {
+                device_id: _,
+                state: _,
+                button,
+            } => {
+                // Left mouse button down
+                if button == MouseButton::Left && self.cursor_position != None {
+                    println!(
+                        "click: {:?}, {:?}",
+                        self.cursor_position.unwrap().x,
+                        self.cursor_position.unwrap().y
+                    );
+
+                    if let Some(env) = &self.current_env {
+                        // Handle click
+                        match self.event_handlers.get(&"click".to_string()) {
+                            None => (),
+                            Some(handlers) => {
+                                for func_ref in handlers {
+                                    if let Ok(func) = func_ref.borrow_back(env) {
+                                        let _ = func.call(());
+                                    }
+                                }
+                            }
+                        };
+                    };
+                };
+            }
+            WindowEvent::KeyboardInput {
+                device_id: _,
+                event,
+                is_synthetic: _,
+            } => {
+                let _code = &event.physical_key;
+                let _key = &event.logical_key;
+                let state = &event.state;
+
+                // Keyboard released
+                if state == &ElementState::Released {
+                    if let Some(env) = &self.current_env {
+                        // Handle key released
+                        match self.event_handlers.get(&"keyup".to_string()) {
+                            None => (),
+                            Some(handlers) => {
+                                for func_ref in handlers {
+                                    if let Ok(func) = func_ref.borrow_back(env) {
+                                        let _ = func.call(());
+                                    }
+                                }
+                            }
+                        };
+                    };
+                };
+
+                // println!("{:?}", event);
             }
             _ => {}
         }

@@ -1,0 +1,59 @@
+import { GPU, Canvas as WebGPUCanvas, type Context } from "./build/index.js";
+
+export * from "./build/index.js";
+
+export const GPUBufferUsage = {
+  MAP_READ: 1,
+  MAP_WRITE: 2,
+  COPY_SRC: 4,
+  COPY_DST: 8,
+  INDEX: 16,
+  VERTEX: 32,
+  UNIFORM: 64,
+  STORAGE: 128,
+  INDIRECT: 256,
+  QUERY_RESOLVE: 512,
+};
+
+export const GPUTextureUsage = {
+  COPY_SRC: 0x01,
+  COPY_DST: 0x02,
+  TEXTURE_BINDING: 0x04,
+  STORAGE_BINDING: 0x08,
+  RENDER_ATTACHMENT: 0x10,
+  TRANSIENT_ATTACHMENT: 0x20,
+};
+
+interface Dimension {
+  width: number;
+  height: number;
+}
+
+export const gpu = new GPU();
+
+export class Canvas {
+  #webgpuCanvas: WebGPUCanvas;
+  #context: Context | null = null;
+  width: number;
+  height: number;
+
+  constructor(dimension?: Dimension) {
+    this.#webgpuCanvas = new WebGPUCanvas(dimension);
+    // TODO: get width and height info from Rust
+    this.width = dimension?.width ?? 800;
+    this.height = dimension?.height ?? 600;
+  }
+
+  getContext(context: string) {
+    this.#context = this.#webgpuCanvas.getWebgpuContext(gpu);
+    return this.#context;
+  }
+
+  poll() {
+    return this.#webgpuCanvas.poll();
+  }
+
+  addEventListener(type: string, callback: () => void) {
+    this.#webgpuCanvas.addEventListener(type, callback);
+  }
+}
