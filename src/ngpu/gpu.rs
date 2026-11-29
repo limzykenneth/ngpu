@@ -195,6 +195,19 @@ impl GPUCommandEncoder {
     }
 
     #[napi]
+    pub fn begin_compute_pass(
+        &'static mut self,
+        descriptor: GPUComputePassDescriptor,
+    ) -> anyhow::Result<GPUComputePassEncoder> {
+        let compute_pass = self
+            .0
+            .as_mut()
+            .unwrap()
+            .begin_compute_pass(&wgpu::ComputePassDescriptor::try_from(&descriptor)?);
+        Ok(GPUComputePassEncoder(Some(compute_pass)))
+    }
+
+    #[napi]
     pub fn clear_buffer(
         &mut self,
         buffer: ClassInstance<GPUBuffer>,
@@ -306,6 +319,26 @@ impl GPUCommandEncoder {
     pub fn finish(&mut self) -> anyhow::Result<GPUCommandBuffer> {
         let command_buffer = self.0.take().unwrap().finish();
         Ok(GPUCommandBuffer(Some(command_buffer)))
+    }
+
+    #[napi]
+    pub fn resolve_query_set(
+        &mut self,
+        query_set: ClassInstance<'static, GPUQuerySet>,
+        first_query: u32,
+        query_count: u32,
+        destination: ClassInstance<'static, GPUBuffer>,
+        destination_offset: u32,
+    ) {
+        self.0.as_mut().unwrap().resolve_query_set(
+            &query_set.as_ref().0,
+            std::ops::Range {
+                start: first_query,
+                end: first_query + query_count,
+            },
+            &destination.as_ref().buffer,
+            destination_offset as u64,
+        );
     }
 }
 
@@ -482,7 +515,7 @@ impl GPURenderPassEncoder {
     }
 
     #[napi]
-    pub fn dispatch_work_groups() {}
+    pub fn dispatch_work_groups(&self) {}
 
     #[napi]
     pub fn end(&mut self) {
@@ -547,5 +580,102 @@ impl<'a> TryFrom<&'a GPUTexelCopyTextureInfo> for wgpu::TexelCopyTextureInfo<'a>
                 },
             },
         })
+    }
+}
+
+#[napi(object, js_name = "GPUComputePassDescriptor")]
+pub struct GPUComputePassDescriptor {
+    pub label: Option<String>,
+    pub timestamp_writes: Option<GPUComputePassTimestampWrites>,
+}
+
+impl<'a> TryFrom<&'a GPUComputePassDescriptor> for wgpu::ComputePassDescriptor<'a> {
+    type Error = anyhow::Error;
+
+    fn try_from(value: &'a GPUComputePassDescriptor) -> Result<Self, Self::Error> {
+        Ok(Self {
+            label: Some(value.label.as_deref().unwrap_or("")),
+            timestamp_writes: match &value.timestamp_writes {
+                None => None,
+                Some(v) => Some(wgpu::ComputePassTimestampWrites::try_from(v)?),
+            },
+        })
+    }
+}
+
+#[napi(object, js_name = "GPUComputePassTimestampWrites")]
+pub struct GPUComputePassTimestampWrites {
+    pub query_set: ClassInstance<'static, GPUQuerySet>,
+    pub beginning_of_pass_write_index: u32,
+    pub end_of_pass_write_index: u32,
+}
+
+impl<'a> TryFrom<&'a GPUComputePassTimestampWrites> for wgpu::ComputePassTimestampWrites<'a> {
+    type Error = anyhow::Error;
+
+    fn try_from(value: &'a GPUComputePassTimestampWrites) -> Result<Self, Self::Error> {
+        Ok(Self {
+            query_set: &value.query_set.as_ref().0,
+            beginning_of_pass_write_index: Some(value.beginning_of_pass_write_index),
+            end_of_pass_write_index: Some(value.end_of_pass_write_index),
+        })
+    }
+}
+
+#[napi]
+pub struct GPUComputePassEncoder(#[napi(skip)] pub Option<wgpu::ComputePass<'static>>);
+
+#[napi]
+impl GPUComputePassEncoder {
+    #[napi]
+    pub fn set_pipeline(&mut self, pipeline: ClassInstance<GPUComputePipeline>) {
+        self.0.as_mut().unwrap().set_pipeline(&pipeline.0);
+    }
+
+    #[napi]
+    pub fn set_bind_group(
+        &mut self,
+        index: u32,
+        bind_group: ClassInstance<GPUBindGroup>,
+        dynamic_offsets: Option<napi::bindgen_prelude::Uint32Array>,
+        dynamic_offsets_start: Option<u32>,
+        dynamic_offsets_length: Option<u32>,
+    ) {
+        if let Some(compute_pass) = &mut self.0 {
+            let dynamic_offsets: &[u32] = match dynamic_offsets {
+                None => &[],
+                Some(v) => {
+                    let dynamic_offsets_start = dynamic_offsets_start.unwrap_or(0) as usize;
+                    let dynamic_offsets_end = dynamic_offsets_length
+                        .unwrap_or(v.len() as u32 - dynamic_offsets_start as u32)
+                        as usize;
+                    &v.to_vec()[dynamic_offsets_start..dynamic_offsets_end]
+                }
+            };
+            compute_pass.set_bind_group(index, &bind_group.as_ref().0, dynamic_offsets);
+        } else {
+            panic!("Cannot operate when render pass not initialize");
+        }
+    }
+
+    #[napi]
+    pub fn dispatch_workgroups(
+        &mut self,
+        workgroup_count_x: u32,
+        workgroup_count_y: Option<u32>,
+        workgroup_count_z: Option<u32>,
+    ) {
+        let workgroup_count_y = workgroup_count_y.unwrap_or(1);
+        let workgroup_count_z = workgroup_count_z.unwrap_or(1);
+        self.0.as_mut().unwrap().dispatch_workgroups(
+            workgroup_count_x,
+            workgroup_count_y,
+            workgroup_count_z,
+        );
+    }
+
+    #[napi]
+    pub fn end(&mut self) {
+        self.0.take();
     }
 }

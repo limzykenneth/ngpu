@@ -24,6 +24,11 @@ export const GPUTextureUsage = {
   TRANSIENT_ATTACHMENT: 0x20,
 };
 
+export const GPUMapMode = {
+  READ: 0x01,
+  WRITE: 0x02,
+};
+
 interface Dimension {
   width: number;
   height: number;

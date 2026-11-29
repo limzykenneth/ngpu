@@ -1,4 +1,5 @@
-use napi::bindgen_prelude::{ArrayBuffer, ClassInstance, Env};
+use napi::bindgen_prelude::{ArrayBuffer, ClassInstance, Env, PromiseRaw};
+use napi::threadsafe_function::{ThreadsafeFunction, ThreadsafeFunctionCallMode};
 use napi_derive::napi;
 use std::num::NonZero;
 use std::ops::Bound;
@@ -46,7 +47,24 @@ impl GPUBuffer {
     }
 
     #[napi]
-    pub fn map_async(&self) {}
+    pub async fn map_async(&self, mode: u32, offset: Option<u32>, size: Option<u32>) {
+        let map_mode = match mode {
+            1 => wgpu::MapMode::Read,
+            2 => wgpu::MapMode::Write,
+            _ => panic!("Unsupported map mode"),
+        };
+        let offset = offset.unwrap_or(0);
+        let bounds = match size {
+            Some(s) => (
+                Bound::Included(offset as u64),
+                Bound::Excluded(offset as u64 + s as u64),
+            ),
+            None => (Bound::Included(offset as u64), Bound::Unbounded),
+        };
+
+        // TODO
+        // self.buffer.map_async(map_mode, bounds, || {});
+    }
 }
 
 impl<'a> TryFrom<&'a GPUBuffer> for wgpu::BindingResource<'a> {

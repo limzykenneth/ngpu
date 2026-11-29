@@ -1,13 +1,13 @@
-use crate::ngpu::gpu::{sampler::GPUSampler, texture::GPUTexture};
-
 use super::{
     GPUBindGroup, GPUBindGroupDescriptor, GPUBindGroupLayout, GPUBindGroupLayoutDescriptor,
     GPUBuffer, GPUBufferDescriptor, GPUCommandEncoder, GPUPipelineLayout,
     GPUPipelineLayoutDescriptor, GPUQueue, GPURenderPipeline, GPURenderPipelineDescriptor,
     GPUShaderModule, GPUShaderModuleDescriptor, GPUTextureDescriptor,
 };
-use napi::bindgen_prelude::{Either, Either6};
+use crate::ngpu::gpu::{GPUQuerySet, sampler::GPUSampler, texture::GPUTexture};
+use napi::bindgen_prelude::{ClassInstance, Either, Either6};
 use napi_derive::napi;
+use std::collections::HashMap;
 use std::sync::Arc;
 
 #[napi(js_name = "GPUDevice")]
@@ -176,6 +176,48 @@ impl GPUDevice {
     }
 
     #[napi]
+    pub fn create_compute_pipeline(
+        &self,
+        descriptor: GPUComputePipelineDescriptor,
+    ) -> anyhow::Result<GPUComputePipeline> {
+        let label = descriptor.label.as_deref();
+        let layout = match &descriptor.layout {
+            Either::A(layout) => Some(layout.0.clone()),
+            Either::B(s) => match s.as_str() {
+                "auto" => None,
+                _ => panic!("Invalid layout"),
+            },
+        };
+
+        let constants: Vec<(&str, f64)> = descriptor
+            .compute
+            .constants
+            .as_ref()
+            .map(|map| map.iter().map(|(k, v)| (k.as_str(), *v)).collect())
+            .unwrap_or_default();
+        let compilation_options = match &descriptor.compute.constants {
+            Some(_) => wgpu::PipelineCompilationOptions {
+                constants: &constants,
+                zero_initialize_workgroup_memory: true,
+            },
+            None => wgpu::PipelineCompilationOptions::default(),
+        };
+
+        let pipeline_descriptor = wgpu::ComputePipelineDescriptor {
+            label,
+            layout: layout.as_ref(),
+            module: &descriptor.compute.module.as_ref().0,
+            entry_point: descriptor.compute.entry_point.as_deref(),
+            compilation_options,
+            cache: None,
+        };
+
+        let pipeline = self.device.create_compute_pipeline(&pipeline_descriptor);
+
+        Ok(GPUComputePipeline(pipeline))
+    }
+
+    #[napi]
     pub fn create_shader_module(&self, descriptor: GPUShaderModuleDescriptor) -> GPUShaderModule {
         let label = descriptor.label.as_deref();
         let source = wgpu::ShaderSource::Wgsl(descriptor.code.into());
@@ -280,7 +322,14 @@ impl GPUDevice {
     }
 
     #[napi]
-    pub fn create_query_set(&self) {}
+    pub fn create_query_set(
+        &self,
+        descriptor: GPUQuerySetDescriptor,
+    ) -> anyhow::Result<GPUQuerySet> {
+        let descriptor = wgpu::QuerySetDescriptor::try_from(&descriptor)?;
+        let query_set = self.device.create_query_set(&descriptor);
+        Ok(GPUQuerySet(query_set))
+    }
 
     #[napi]
     pub fn create_sampler(&self, descriptor: GPUSamplerDescriptor) -> anyhow::Result<GPUSampler> {
@@ -395,4 +444,54 @@ impl<'a> TryFrom<&'a GPUSamplerDescriptor> for wgpu::SamplerDescriptor<'a> {
             border_color: None,
         })
     }
+}
+
+#[napi(object, js_name = "GPUQuerySetDescriptor")]
+pub struct GPUQuerySetDescriptor {
+    pub count: u32,
+    pub label: Option<String>,
+    #[napi(js_name = "type")]
+    pub queries_type: String,
+}
+
+impl<'a> TryFrom<&'a GPUQuerySetDescriptor> for wgpu::QuerySetDescriptor<'a> {
+    type Error = anyhow::Error;
+
+    fn try_from(value: &'a GPUQuerySetDescriptor) -> Result<Self, Self::Error> {
+        Ok(Self {
+            count: value.count,
+            label: value.label.as_deref(),
+            ty: match value.queries_type.as_str() {
+                "timestamp" => wgpu::QueryType::Timestamp,
+                "occlusion" => wgpu::QueryType::Occlusion,
+                _ => anyhow::bail!("Unsupported query type"),
+            },
+        })
+    }
+}
+
+#[napi(js_name = "GPUComputePipeline")]
+pub struct GPUComputePipeline(#[napi(skip)] pub wgpu::ComputePipeline);
+
+#[napi]
+impl GPUComputePipeline {
+    #[napi]
+    pub fn get_bind_group_layout(&self, index: u32) -> GPUBindGroupLayout {
+        let layout = self.0.get_bind_group_layout(index);
+        GPUBindGroupLayout(layout)
+    }
+}
+
+#[napi(object, js_name = "GPUComputePipelineDescriptor")]
+pub struct GPUComputePipelineDescriptor {
+    pub compute: GPUComputeState,
+    pub label: Option<String>,
+    pub layout: Either<ClassInstance<'static, GPUPipelineLayout>, String>,
+}
+
+#[napi(object, js_name = "GPUComputeState")]
+pub struct GPUComputeState {
+    pub constants: Option<HashMap<String, f64>>,
+    pub entry_point: Option<String>,
+    pub module: ClassInstance<'static, GPUShaderModule>,
 }
