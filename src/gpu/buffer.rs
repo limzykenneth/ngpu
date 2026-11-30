@@ -1,5 +1,4 @@
 use napi::bindgen_prelude::{ArrayBuffer, ClassInstance, Env, PromiseRaw};
-use napi::threadsafe_function::{ThreadsafeFunction, ThreadsafeFunctionCallMode};
 use napi_derive::napi;
 use std::num::NonZero;
 use std::ops::Bound;

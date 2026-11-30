@@ -1,10 +1,11 @@
 use super::{
     GPUBindGroup, GPUBindGroupDescriptor, GPUBindGroupLayout, GPUBindGroupLayoutDescriptor,
     GPUBuffer, GPUBufferDescriptor, GPUCommandEncoder, GPUPipelineLayout,
-    GPUPipelineLayoutDescriptor, GPUQueue, GPURenderPipeline, GPURenderPipelineDescriptor,
-    GPUShaderModule, GPUShaderModuleDescriptor, GPUTextureDescriptor,
+    GPUPipelineLayoutDescriptor, GPUQuerySet, GPUQueue, GPURenderPipeline,
+    GPURenderPipelineDescriptor, GPUSampler, GPUShaderModule, GPUShaderModuleDescriptor,
+    GPUTexture, GPUTextureDescriptor,
 };
-use crate::ngpu::gpu::{GPUQuerySet, sampler::GPUSampler, texture::GPUTexture};
+
 use napi::bindgen_prelude::{ClassInstance, Either, Either6};
 use napi_derive::napi;
 use std::collections::HashMap;

@@ -1,201 +1,339 @@
-use std::{iter, sync::Arc};
+pub mod gpu;
+
+use gpu::{GPU, device::GPUDevice, texture::GPUTexture};
+use napi::bindgen_prelude::{ClassInstance, Env, FunctionRef, JavaScriptClassExt, Reference};
+use napi_derive::napi;
+use std::sync::Arc;
+use std::time::Duration;
+use std::{cell::RefCell, collections::HashMap};
 
 use winit::{
     application::ApplicationHandler,
+    dpi::LogicalPosition,
     event::*,
-    event_loop::{ActiveEventLoop, EventLoop},
-    keyboard::{KeyCode, PhysicalKey},
-    window::Window,
+    event_loop::{ActiveEventLoop, ControlFlow, EventLoop},
+    platform::pump_events::{EventLoopExtPumpEvents, PumpStatus},
+    window::{Window, WindowAttributes},
 };
 
-use napi_derive::napi;
-pub mod ngpu;
-
-#[cfg(target_arch = "wasm32")]
-use wasm_bindgen::prelude::*;
-#[cfg(target_arch = "wasm32")]
-use winit::platform::web::EventLoopExtWebSys;
-
-// This will store the state of our game
-pub struct State {
-    surface: wgpu::Surface<'static>,
-    device: wgpu::Device,
-    queue: wgpu::Queue,
-    config: wgpu::SurfaceConfiguration,
-    is_surface_configured: bool,
-    window: Arc<Window>,
-    render_pipeline: wgpu::RenderPipeline,
+thread_local! {
+    static EVENT_LOOP: RefCell<Option<EventLoop<()>>> = const { RefCell::new(None) };
 }
 
-impl State {
-    // We don't need this to be async right now,
-    // but we will in the next tutorial
-    pub async fn new(window: Arc<Window>) -> anyhow::Result<Self> {
-        let size = window.inner_size();
-
-        // The instance is a handle to our GPU
-        // BackendBit::PRIMARY => Vulkan + Metal + DX12 + Browser WebGPU
-        let instance = wgpu::Instance::new(wgpu::InstanceDescriptor {
-            #[cfg(not(target_arch = "wasm32"))]
-            backends: wgpu::Backends::PRIMARY,
-            #[cfg(target_arch = "wasm32")]
-            backends: wgpu::Backends::GL,
-            flags: Default::default(),
-            memory_budget_thresholds: Default::default(),
-            backend_options: Default::default(),
-            display: None,
+fn with_event_loop<F, R>(f: F) -> R
+where
+    F: FnOnce(&mut EventLoop<()>) -> R,
+{
+    EVENT_LOOP.with(|cell| {
+        let mut borrow = cell.borrow_mut();
+        let el = borrow.get_or_insert_with(|| {
+            let el = EventLoop::new().expect("Failed to create winit EventLoop");
+            el.set_control_flow(ControlFlow::Poll);
+            el
         });
+        f(el)
+    })
+}
 
-        let surface = instance.create_surface(window.clone()).unwrap();
+#[napi(object)]
+pub struct CanvasDimension {
+    pub width: u32,
+    pub height: u32,
+}
 
-        let adapter = instance
-            .request_adapter(&wgpu::RequestAdapterOptions {
-                power_preference: wgpu::PowerPreference::default(),
-                compatible_surface: Some(&surface),
-                force_fallback_adapter: false,
-                apply_limit_buckets: true,
-            })
-            .await?;
+#[napi(js_name = "Canvas")]
+pub struct Canvas {
+    window: Option<Arc<Window>>,
+    pending_attrs: Option<WindowAttributes>,
+    pub closed: bool,
+    context: Option<Reference<Context>>,
+    pub width: Option<u32>,
+    pub height: Option<u32>,
+    cursor_position: Option<LogicalPosition<u32>>,
+    event_handlers: HashMap<String, Vec<FunctionRef<(), ()>>>,
+    current_env: Option<Env>,
+}
 
-        let (device, queue) = adapter
-            .request_device(&wgpu::DeviceDescriptor {
-                label: None,
-                required_features: wgpu::Features::empty(),
-                experimental_features: wgpu::ExperimentalFeatures::disabled(),
-                // WebGL doesn't support all of wgpu's features, so if
-                // we're building for the web we'll have to disable some.
-                required_limits: if cfg!(target_arch = "wasm32") {
-                    wgpu::Limits::downlevel_webgl2_defaults()
-                } else {
-                    wgpu::Limits::default()
-                },
-                memory_hints: Default::default(),
-                trace: wgpu::Trace::Off,
-            })
-            .await?;
+#[napi]
+impl Canvas {
+    #[napi(constructor)]
+    pub fn new(dimension: Option<CanvasDimension>) -> anyhow::Result<Canvas> {
+        let mut window_attributes = Window::default_attributes();
+        if let Some(d) = dimension {
+            window_attributes =
+                window_attributes.with_inner_size(winit::dpi::LogicalSize::new(d.width, d.height))
+        }
 
-        let surface_caps = surface.get_capabilities(&adapter);
-
-        // Shader code in this tutorial assumes an Srgb surface texture. Using a different
-        // one will result all the colors comming out darker. If you want to support non
-        // Srgb surfaces, you'll need to account for that when drawing to the frame.
-        let surface_format = surface_caps
-            .formats
-            .iter()
-            .copied()
-            .find(|f| f.is_srgb())
-            .unwrap_or(surface_caps.formats[0]);
-        let config = wgpu::SurfaceConfiguration {
-            usage: wgpu::TextureUsages::RENDER_ATTACHMENT,
-            format: surface_format,
-            width: size.width,
-            height: size.height,
-            present_mode: surface_caps.present_modes[0],
-            alpha_mode: surface_caps.alpha_modes[0],
-            desired_maximum_frame_latency: 2,
-            view_formats: vec![],
-            color_space: wgpu::SurfaceColorSpace::Auto,
+        let mut canvas = Self {
+            window: None,
+            pending_attrs: Some(window_attributes),
+            closed: false,
+            context: None,
+            width: None,
+            height: None,
+            cursor_position: None,
+            event_handlers: HashMap::new(),
+            current_env: None,
         };
 
-        let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
-            label: Some("Shader"),
-            source: wgpu::ShaderSource::Wgsl(
-                include_str!("../examples/shaders/triangle.wgsl").into(),
-            ),
+        with_event_loop(|el| {
+            el.pump_app_events(Some(Duration::ZERO), &mut canvas);
         });
 
-        let render_pipeline_layout =
-            device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
-                label: Some("Render Pipeline Layout"),
-                bind_group_layouts: &[],
-                immediate_size: 0,
-            });
+        Ok(canvas)
+    }
 
-        let render_pipeline = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
-            label: Some("Render Pipeline"),
-            layout: Some(&render_pipeline_layout),
-            vertex: wgpu::VertexState {
-                module: &shader,
-                entry_point: Some("vs_main"), // 1.
-                buffers: &[],                 // 2.
-                compilation_options: wgpu::PipelineCompilationOptions::default(),
-            },
-            fragment: Some(wgpu::FragmentState {
-                // 3.
-                module: &shader,
-                entry_point: Some("fs_main"),
-                targets: &[Some(wgpu::ColorTargetState {
-                    // 4.
-                    format: config.format,
-                    blend: Some(wgpu::BlendState::REPLACE),
-                    write_mask: wgpu::ColorWrites::ALL,
-                })],
-                compilation_options: wgpu::PipelineCompilationOptions::default(),
-            }),
-            primitive: wgpu::PrimitiveState {
-                topology: wgpu::PrimitiveTopology::TriangleList, // 1.
-                strip_index_format: None,
-                front_face: wgpu::FrontFace::Ccw, // 2.
-                cull_mode: Some(wgpu::Face::Back),
-                // Setting this to anything other than Fill requires Features::NON_FILL_POLYGON_MODE
-                polygon_mode: wgpu::PolygonMode::Fill,
-                // Requires Features::DEPTH_CLIP_CONTROL
-                unclipped_depth: false,
-                // Requires Features::CONSERVATIVE_RASTERIZATION
-                conservative: false,
-            },
-            depth_stencil: None, // 1.
-            multisample: wgpu::MultisampleState {
-                count: 1,                         // 2.
-                mask: !0,                         // 3.
-                alpha_to_coverage_enabled: false, // 4.
-            },
-            multiview_mask: None, // 5.
-            cache: None,          // 6.
-        });
+    #[napi]
+    pub fn poll(&mut self, env: Env) -> bool {
+        if self.closed {
+            return false;
+        }
 
-        Ok(Self {
-            surface,
-            device,
-            queue,
-            config,
-            is_surface_configured: false,
-            window,
-            render_pipeline,
+        if let Some(context) = self.context.as_mut() {
+            context.present_texture();
+        }
+
+        with_event_loop(|el| {
+            self.current_env = Some(env);
+            let status = el.pump_app_events(Some(Duration::ZERO), self);
+            self.current_env = None;
+            matches!(status, PumpStatus::Continue) && !self.closed
         })
     }
 
-    pub fn resize(&mut self, width: u32, height: u32) {
-        if width > 0 && height > 0 {
-            self.config.width = width;
-            self.config.height = height;
-            self.surface.configure(&self.device, &self.config);
-            self.is_surface_configured = true;
+    #[napi]
+    pub fn get_webgpu_context<'env>(
+        &'env mut self,
+        env: &Env,
+        gpu: ClassInstance<GPU>,
+    ) -> anyhow::Result<Reference<Context>> {
+        let surface = Arc::new(
+            gpu.instance
+                .create_surface(self.window.as_mut().unwrap().clone())
+                .unwrap(),
+        );
+        let context = Context::new(surface, self.width.unwrap(), self.height.unwrap())
+            .into_reference(*env)?;
+        self.context = Some(context.clone(*env)?);
+
+        Ok(context)
+    }
+
+    #[napi]
+    pub fn add_event_listener(&mut self, event_type: String, callback: FunctionRef<(), ()>) {
+        // self.click_callbacks.push(callback);
+        match self.event_handlers.get(&event_type) {
+            None => {
+                self.event_handlers.insert(event_type.clone(), vec![]);
+            }
+            _ => (),
+        };
+
+        let handlers = self.event_handlers.get_mut(&event_type).unwrap();
+        handlers.push(callback);
+    }
+}
+
+impl ApplicationHandler for Canvas {
+    fn resumed(&mut self, event_loop: &ActiveEventLoop) {
+        if self.window.is_none() {
+            if let Some(attrs) = self.pending_attrs.take() {
+                let win = event_loop
+                    .create_window(attrs)
+                    .expect("Failed to create winit window");
+                let logical_size = win.inner_size().to_logical(win.scale_factor());
+                self.width = Some(logical_size.width);
+                self.height = Some(logical_size.height);
+                self.window = Some(Arc::new(win));
+            }
         }
     }
 
-    fn update(&mut self) {}
+    fn about_to_wait(&mut self, event_loop: &ActiveEventLoop) {
+        // Ensures window creation succeeds even if `resumed` already fired for an earlier Canvas
+        if self.window.is_none() {
+            if let Some(attrs) = self.pending_attrs.take() {
+                let win = event_loop
+                    .create_window(attrs)
+                    .expect("Failed to create winit window");
+                self.window = Some(Arc::new(win));
+            }
+        }
+    }
 
-    fn render(&mut self) -> anyhow::Result<()> {
-        self.window.request_redraw();
-
-        // We can't render unless the surface is configured
-        if !self.is_surface_configured {
-            return Ok(());
+    fn window_event(
+        &mut self,
+        event_loop: &ActiveEventLoop,
+        window_id: winit::window::WindowId,
+        event: WindowEvent,
+    ) {
+        let Some(win) = &self.window else { return };
+        if win.id() != window_id {
+            return;
         }
 
-        let output = match self.surface.get_current_texture() {
-            wgpu::CurrentSurfaceTexture::Success(surface_texture) => surface_texture,
-            wgpu::CurrentSurfaceTexture::Suboptimal(surface_texture) => surface_texture,
+        match event {
+            WindowEvent::CloseRequested => event_loop.exit(),
+            // WindowEvent::Resized(size) => state.resize(size.width, size.height),
+            WindowEvent::RedrawRequested => {
+                // state.update();
+                // match state.render() {
+                //     Ok(_) => {}
+                //     Err(e) => {
+                //         // Log the error and exit gracefully
+                //         log::error!("{e}");
+                //         event_loop.exit();
+                //     }
+                // }
+                self.window.as_ref().unwrap().request_redraw();
+            }
+            WindowEvent::CursorMoved {
+                device_id: _,
+                position,
+            } => {
+                let logical_position: LogicalPosition<u32> =
+                    position.to_logical(win.scale_factor());
+                self.cursor_position = Some(logical_position);
+            }
+            WindowEvent::MouseInput {
+                device_id: _,
+                state: _,
+                button,
+            } => {
+                // Left mouse button down
+                if button == MouseButton::Left && self.cursor_position != None {
+                    println!(
+                        "click: {:?}, {:?}",
+                        self.cursor_position.unwrap().x,
+                        self.cursor_position.unwrap().y
+                    );
+
+                    if let Some(env) = &self.current_env {
+                        // Handle click
+                        match self.event_handlers.get(&"click".to_string()) {
+                            None => (),
+                            Some(handlers) => {
+                                for func_ref in handlers {
+                                    if let Ok(func) = func_ref.borrow_back(env) {
+                                        let _ = func.call(());
+                                    }
+                                }
+                            }
+                        };
+                    };
+                };
+            }
+            WindowEvent::KeyboardInput {
+                device_id: _,
+                event,
+                is_synthetic: _,
+            } => {
+                let _code = &event.physical_key;
+                let _key = &event.logical_key;
+                let state = &event.state;
+
+                // Keyboard released
+                if state == &ElementState::Released {
+                    if let Some(env) = &self.current_env {
+                        // Handle key released
+                        match self.event_handlers.get(&"keyup".to_string()) {
+                            None => (),
+                            Some(handlers) => {
+                                for func_ref in handlers {
+                                    if let Ok(func) = func_ref.borrow_back(env) {
+                                        let _ = func.call(());
+                                    }
+                                }
+                            }
+                        };
+                    };
+                };
+
+                // println!("{:?}", event);
+            }
+            _ => {}
+        }
+    }
+}
+
+#[napi(object)]
+pub struct ContextConfigureOptions {
+    pub device: ClassInstance<'static, GPUDevice>,
+    pub format: String,
+}
+
+#[napi]
+pub struct Context {
+    current_texture: Option<wgpu::SurfaceTexture>,
+    device: Option<Arc<ClassInstance<'static, GPUDevice>>>,
+    surface: Arc<wgpu::Surface<'static>>,
+    width: u32,
+    height: u32,
+}
+
+#[napi]
+impl Context {
+    pub fn new(surface: Arc<wgpu::Surface<'static>>, width: u32, height: u32) -> Context {
+        Context {
+            current_texture: None,
+            device: None,
+            surface: surface,
+            width,
+            height,
+        }
+    }
+
+    #[napi]
+    pub fn configure(&mut self, options: ContextConfigureOptions) {
+        self.device = Some(Arc::new(options.device));
+        self.surface.configure(
+            &self.device.clone().as_ref().unwrap().device,
+            &wgpu::SurfaceConfiguration {
+                usage: wgpu::TextureUsages::RENDER_ATTACHMENT,
+                format: serde_plain::from_str(&options.format).unwrap(),
+                width: self.width,
+                height: self.height,
+                present_mode: wgpu::PresentMode::AutoNoVsync,
+                alpha_mode: wgpu::CompositeAlphaMode::Opaque,
+                desired_maximum_frame_latency: 2,
+                view_formats: vec![],
+                color_space: wgpu::SurfaceColorSpace::Auto,
+            },
+        );
+    }
+
+    #[napi]
+    pub fn get_current_texture(&mut self) -> anyhow::Result<Option<GPUTexture>> {
+        let (current_texture, surface_texture) = match self.surface.get_current_texture() {
+            wgpu::CurrentSurfaceTexture::Success(surface_texture) => {
+                (GPUTexture(surface_texture.texture.clone()), surface_texture)
+            }
+            wgpu::CurrentSurfaceTexture::Suboptimal(surface_texture) => {
+                (GPUTexture(surface_texture.texture.clone()), surface_texture)
+            }
             wgpu::CurrentSurfaceTexture::Timeout
             | wgpu::CurrentSurfaceTexture::Occluded
             | wgpu::CurrentSurfaceTexture::Validation => {
                 // Skip this frame
-                return Ok(());
+                return Ok(None);
             }
             wgpu::CurrentSurfaceTexture::Outdated => {
-                self.surface.configure(&self.device, &self.config);
-                return Ok(());
+                // NEXT: Save config during configure and reuse here if needed
+                // self.surface.configure(
+                //     &self.device.unwrap().as_ref().device,
+                //     &wgpu::SurfaceConfiguration {
+                //         usage: wgpu::TextureUsages::RENDER_ATTACHMENT,
+                //         format: surface_format,
+                //         width: 600,
+                //         height: 400,
+                //         present_mode: surface_caps.present_modes[0],
+                //         alpha_mode: surface_caps.alpha_modes[0],
+                //         desired_maximum_frame_latency: 2,
+                //         view_formats: vec![],
+                //         color_space: wgpu::SurfaceColorSpace::Auto,
+                //     },
+                // );
+                return Ok(None);
             }
             wgpu::CurrentSurfaceTexture::Lost => {
                 // You could recreate the devices and all resources
@@ -203,207 +341,15 @@ impl State {
                 anyhow::bail!("Lost device");
             }
         };
-        let view = output
-            .texture
-            .create_view(&wgpu::TextureViewDescriptor::default());
 
-        let mut encoder = self
-            .device
-            .create_command_encoder(&wgpu::CommandEncoderDescriptor {
-                label: Some("Render Encoder"),
-            });
+        self.current_texture = Some(surface_texture);
 
-        {
-            let mut render_pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
-                label: Some("Render Pass"),
-                color_attachments: &[Some(wgpu::RenderPassColorAttachment {
-                    view: &view,
-                    resolve_target: None,
-                    ops: wgpu::Operations {
-                        load: wgpu::LoadOp::Clear(wgpu::Color {
-                            r: 0.1,
-                            g: 0.2,
-                            b: 0.3,
-                            a: 1.0,
-                        }),
-                        store: wgpu::StoreOp::Store,
-                    },
-                    depth_slice: None,
-                })],
-                depth_stencil_attachment: None,
-                occlusion_query_set: None,
-                timestamp_writes: None,
-                multiview_mask: None,
-            });
-
-            render_pass.set_pipeline(&self.render_pipeline); // 2.
-            render_pass.draw(0..3, 0..1); // 3.
-        }
-
-        self.queue.submit(iter::once(encoder.finish()));
-        self.queue.present(output);
-
-        Ok(())
+        Ok(Some(current_texture))
     }
 
-    fn handle_key(&self, event_loop: &ActiveEventLoop, code: KeyCode, is_pressed: bool) {
-        match (code, is_pressed) {
-            (KeyCode::Escape, true) => event_loop.exit(),
-            _ => {}
+    pub fn present_texture(&mut self) {
+        if let Some(texture) = self.current_texture.take() {
+            self.device.as_ref().unwrap().queue.present(texture);
         }
     }
-}
-
-pub struct App {
-    #[cfg(target_arch = "wasm32")]
-    proxy: Option<winit::event_loop::EventLoopProxy<State>>,
-    state: Option<State>,
-}
-
-impl App {
-    pub fn new(#[cfg(target_arch = "wasm32")] event_loop: &EventLoop<State>) -> Self {
-        #[cfg(target_arch = "wasm32")]
-        let proxy = Some(event_loop.create_proxy());
-        Self {
-            state: None,
-            #[cfg(target_arch = "wasm32")]
-            proxy,
-        }
-    }
-}
-
-impl ApplicationHandler<State> for App {
-    fn resumed(&mut self, event_loop: &ActiveEventLoop) {
-        #[allow(unused_mut)]
-        let mut window_attributes = Window::default_attributes();
-
-        #[cfg(target_arch = "wasm32")]
-        {
-            use wasm_bindgen::JsCast;
-            use winit::platform::web::WindowAttributesExtWebSys;
-
-            const CANVAS_ID: &str = "canvas";
-
-            let window = wgpu::web_sys::window().unwrap_throw();
-            let document = window.document().unwrap_throw();
-            let canvas = document.get_element_by_id(CANVAS_ID).unwrap_throw();
-            let html_canvas_element = canvas.unchecked_into();
-            window_attributes = window_attributes.with_canvas(Some(html_canvas_element));
-        }
-
-        let window = Arc::new(event_loop.create_window(window_attributes).unwrap());
-
-        #[cfg(not(target_arch = "wasm32"))]
-        {
-            // If we are not on web we can use pollster to
-            // await the window creation
-            self.state = Some(pollster::block_on(State::new(window)).unwrap());
-        }
-
-        #[cfg(target_arch = "wasm32")]
-        {
-            // Run the future asynchronously and use the
-            // proxy to send the results to the event loop
-            if let Some(proxy) = self.proxy.take() {
-                wasm_bindgen_futures::spawn_local(async move {
-                    assert!(
-                        proxy
-                            .send_event(
-                                State::new(window)
-                                    .await
-                                    .expect("Unable to create canvas!!!")
-                            )
-                            .is_ok()
-                    )
-                });
-            }
-        }
-    }
-
-    #[allow(unused_mut)]
-    fn user_event(&mut self, _event_loop: &ActiveEventLoop, mut event: State) {
-        // This is where proxy.send_event() ends up
-        #[cfg(target_arch = "wasm32")]
-        {
-            event.window.request_redraw();
-            event.resize(
-                event.window.inner_size().width,
-                event.window.inner_size().height,
-            );
-        }
-        self.state = Some(event);
-    }
-
-    fn window_event(
-        &mut self,
-        event_loop: &ActiveEventLoop,
-        _window_id: winit::window::WindowId,
-        event: WindowEvent,
-    ) {
-        let state = match &mut self.state {
-            Some(canvas) => canvas,
-            None => return,
-        };
-
-        match event {
-            WindowEvent::CloseRequested => event_loop.exit(),
-            WindowEvent::Resized(size) => state.resize(size.width, size.height),
-            WindowEvent::RedrawRequested => {
-                state.update();
-                match state.render() {
-                    Ok(_) => {}
-                    Err(e) => {
-                        // Log the error and exit gracefully
-                        log::error!("{e}");
-                        event_loop.exit();
-                    }
-                }
-            }
-            WindowEvent::KeyboardInput {
-                event:
-                    KeyEvent {
-                        physical_key: PhysicalKey::Code(code),
-                        state: key_state,
-                        ..
-                    },
-                ..
-            } => state.handle_key(event_loop, code, key_state.is_pressed()),
-            _ => {}
-        }
-    }
-}
-
-#[napi]
-pub fn run() -> anyhow::Result<()> {
-    #[cfg(not(target_arch = "wasm32"))]
-    {
-        env_logger::init();
-    }
-    #[cfg(target_arch = "wasm32")]
-    {
-        console_log::init_with_level(log::Level::Info).unwrap_throw();
-    }
-
-    let event_loop = EventLoop::with_user_event().build()?;
-    #[cfg(not(target_arch = "wasm32"))]
-    {
-        let mut app = App::new();
-        event_loop.run_app(&mut app)?;
-    }
-    #[cfg(target_arch = "wasm32")]
-    {
-        let app = App::new(&event_loop);
-        event_loop.spawn_app(app);
-    }
-
-    Ok(())
-}
-
-#[cfg(target_arch = "wasm32")]
-#[wasm_bindgen(start)]
-pub fn run_web() -> Result<(), wasm_bindgen::JsValue> {
-    console_error_panic_hook::set_once();
-    run().unwrap_throw();
-
-    Ok(())
 }
