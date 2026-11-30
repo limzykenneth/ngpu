@@ -13,10 +13,11 @@ env_logger = "0.10"
 log = "0.4"
 wgpu = { version = "30.0", features = ["serde"] }
 pollster = "0.3"
-napi = { version = "3", features = ["error_anyhow", "async"] }
+napi = { version = "3", features = ["error_anyhow", "async", "tokio_rt"] }
 napi-derive = "3"
 serde = { version = "1", features = ["derive"] }
 serde_plain = "1"
+tokio = { version = "1", features = ["sync", "rt"] }
 
 [build-dependencies]
 napi-build = "2"

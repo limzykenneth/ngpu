@@ -278,33 +278,33 @@ async function createWebGPU({ navigator, canvas }: { navigator: Navigator; canva
 
     device.queue.submit([commandEncoder.finish()]);
 
-    //     if (hasTimestampQuery) {
-    //       resultBuffer.mapAsync(GPUMapMode.READ).then(() => {
-    //         const times = new BigInt64Array(resultBuffer.getMappedRange());
-    //         const computePassDuration = Number(times[1] - times[0]);
-    //         const renderPassDuration = Number(times[3] - times[2]);
-    //
-    //         // In some cases the timestamps may wrap around and produce a negative
-    //         // number as the GPU resets it's timings. These can safely be ignored.
-    //         if (computePassDuration > 0 && renderPassDuration > 0) {
-    //           computePassDurationSum += computePassDuration;
-    //           renderPassDurationSum += renderPassDuration;
-    //           timerSamples++;
-    //         }
-    //         resultBuffer.unmap();
-    //
-    //         // Periodically update the text for the timer stats
-    //         const kNumTimerSamplesPerUpdate = 100;
-    //         if (timerSamples >= kNumTimerSamplesPerUpdate) {
-    //           const avgComputeMicroseconds = Math.round(computePassDurationSum / timerSamples / 1000);
-    //           const avgRenderMicroseconds = Math.round(renderPassDurationSum / timerSamples / 1000);
-    //           computePassDurationSum = 0;
-    //           renderPassDurationSum = 0;
-    //           timerSamples = 0;
-    //         }
-    //         spareResultBuffers.push(resultBuffer);
-    //       });
-    //     }
+    if (hasTimestampQuery) {
+      resultBuffer.mapAsync(GPUMapMode.READ).then(() => {
+        const times = new BigInt64Array(resultBuffer.getMappedRange());
+        const computePassDuration = Number(times[1] - times[0]);
+        const renderPassDuration = Number(times[3] - times[2]);
+
+        // In some cases the timestamps may wrap around and produce a negative
+        // number as the GPU resets it's timings. These can safely be ignored.
+        if (computePassDuration > 0 && renderPassDuration > 0) {
+          computePassDurationSum += computePassDuration;
+          renderPassDurationSum += renderPassDuration;
+          timerSamples++;
+        }
+        resultBuffer.unmap();
+
+        // Periodically update the text for the timer stats
+        const kNumTimerSamplesPerUpdate = 100;
+        if (timerSamples >= kNumTimerSamplesPerUpdate) {
+          const avgComputeMicroseconds = Math.round(computePassDurationSum / timerSamples / 1000);
+          const avgRenderMicroseconds = Math.round(renderPassDurationSum / timerSamples / 1000);
+          computePassDurationSum = 0;
+          renderPassDurationSum = 0;
+          timerSamples = 0;
+        }
+        spareResultBuffers.push(resultBuffer);
+      });
+    }
 
     ++t;
 
