@@ -1015,7 +1015,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "ngpu-poc"
+name = "ngpu"
 version = "0.1.0"
 dependencies = [
  "anyhow",
