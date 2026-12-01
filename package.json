@@ -1,6 +1,6 @@
 {
   "name": "ngpu-poc",
-  "version": "0.0.0",
+  "version": "0.0.1",
   "description": "An implementation of the WebGPU API for Node.js based on wgpu, winit, and NAPI-RS.",
   "keywords": [
     "3d",
