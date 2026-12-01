@@ -1,12 +1,25 @@
 {
   "name": "ngpu-poc",
-  "version": "1.0.0",
-  "description": "",
-  "keywords": [],
-  "license": "ISC",
-  "author": "",
-  "main": "index.js",
-  "scripts": {},
+  "version": "0.0.0",
+  "description": "An implementation of the WebGPU API for Node.js based on wgpu, winit, and NAPI-RS.",
+  "keywords": [
+    "3d",
+    "WGSL",
+    "WebGPU",
+    "canvas",
+    "napi",
+    "wgpu"
+  ],
+  "license": "MIT",
+  "author": "Kenneth Lim <hello@limzykenneth.com>",
+  "files": [
+    "./dist/*"
+  ],
+  "type": "module",
+  "exports": {
+    ".": "./dist/main.mjs",
+    "./types": "./dist/main.d.mts"
+  },
   "dependencies": {},
   "devDependencies": {
     "@napi-rs/cli": "^3.10.12",
