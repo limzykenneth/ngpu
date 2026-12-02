@@ -1,0 +1,50 @@
+name: Continuous Release
+on:
+  push:
+    branches:
+      - main
+jobs:
+  build-binary:
+    strategy:
+      matrix:
+        include:
+          - os: windows-latest
+            target: x86_64-pc-windows-msvc
+            build: vpx napi build --esm --target x86_64-pc-windows-msvc --release -o build
+
+          - os: ubuntu-latest
+            target: x86_64-unknown-linux-gnu
+            build: vpx napi build --esm --target x86_64-unknown-linux-gnu --release -o build
+
+          - os: ubuntu-latest
+            target: aarch64-unknown-linux-gnu
+            build: vpx napi build --esm --target aarch64-unknown-linux-gnu --use-napi-cross --release -o build
+
+          - os: macos-latest
+            target: aarch64-apple-darwin
+            build: vpx napi build --esm --target aarch64-apple-darwin --release -o build
+
+    name: Build ngpu ${{ matrix.target }}
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: voidzero-dev/setup-vp@v1.22.0
+      - name: Add Rust target
+        run: rustup target add ${{ matrix.target }}
+      - name: Build
+        run: ${{ matrix.build }}
+      - parallel:
+          - name: Upload NAPI artifact
+            uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+            with:
+              if-no-files-found: error
+              name: ngpu-${{ matrix.target }}
+              path: |
+                build/*.node
+
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo "PENDING"
