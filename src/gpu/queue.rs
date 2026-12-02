@@ -1,9 +1,10 @@
 use super::{GPUBuffer, GPUCommandBuffer, GPUExtent3D, GPUTexture};
 use napi::{
-    Either,
-    bindgen_prelude::{ArrayBuffer, BufferSlice, ClassInstance},
+    Either, JsValue, Unknown,
+    bindgen_prelude::{ArrayBuffer, Buffer, ClassInstance, FromNapiValue},
 };
 use napi_derive::napi;
+use std::ops::Bound;
 use std::sync::Arc;
 
 #[napi(js_name = "GPUQueue")]
@@ -17,19 +18,48 @@ impl GPUQueue {
         self.0.submit(command_buffers);
     }
 
-    #[napi]
+    #[napi(
+        ts_args_type = "buffer: GPUBuffer, bufferOffset: number, data: TypedArray | ArrayBuffer , dataOffset?: number, size?: number"
+    )]
     pub fn write_buffer(
         &self,
         buffer: &GPUBuffer,
         buffer_offset: u32,
-        // NOTE: This needs a bit more test of what is the right type
-        data: BufferSlice,
-        // NOTE: Not sure if it is a problem queue don't take all options
-        _data_offset: Option<u32>,
-        _size: Option<u32>,
-    ) {
-        self.0
-            .write_buffer(&buffer.buffer, buffer_offset as u64, &data.as_ref());
+        data: Unknown<'_>,
+        data_offset: Option<u32>,
+        size: Option<u32>,
+    ) -> anyhow::Result<()> {
+        match Buffer::from_unknown(data) {
+            Ok(buf) => {
+                let mut buf = buf.as_ref();
+                if data_offset != None {
+                    let data_offset = data_offset.unwrap_or(0) as usize;
+                    let data_offset_end =
+                        size.unwrap_or(buf.len() as u32 - data_offset as u32) as usize;
+                    buf = &buf[data_offset..data_offset_end];
+                }
+
+                self.0
+                    .write_buffer(&buffer.buffer, buffer_offset as u64, buf)
+            }
+            Err(_) => match ArrayBuffer::from_unknown(data) {
+                Ok(buf) => {
+                    let mut buf = buf.as_ref();
+                    if data_offset != None {
+                        let data_offset = data_offset.unwrap_or(0) as usize;
+                        let data_offset_end =
+                            size.unwrap_or(buf.len() as u32 - data_offset as u32) as usize;
+                        buf = &buf[data_offset..data_offset_end];
+                    }
+
+                    self.0
+                        .write_buffer(&buffer.buffer, buffer_offset as u64, buf)
+                }
+                Err(_) => anyhow::bail!("Unsupported data type"),
+            },
+        };
+
+        Ok(())
     }
 
     #[napi]
