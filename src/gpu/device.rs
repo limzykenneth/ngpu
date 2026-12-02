@@ -232,12 +232,17 @@ impl GPUDevice {
         descriptor: GPUPipelineLayoutDescriptor,
     ) -> GPUPipelineLayout {
         let label = descriptor.label.as_deref();
-        let descriptor = wgpu::PipelineLayoutDescriptor {
+        let bind_group_layouts: Vec<Option<&wgpu::BindGroupLayout>> = descriptor
+            .bind_group_layouts
+            .iter()
+            .map(|layout| Some(&layout.0))
+            .collect();
+        let wgpu_descriptor = wgpu::PipelineLayoutDescriptor {
             label,
-            bind_group_layouts: &[],
+            bind_group_layouts: &bind_group_layouts,
             immediate_size: 0,
         };
-        GPUPipelineLayout(self.device.create_pipeline_layout(&descriptor))
+        GPUPipelineLayout(self.device.create_pipeline_layout(&wgpu_descriptor))
     }
 
     #[napi]

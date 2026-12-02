@@ -32,7 +32,7 @@ pub struct GPUPipelineLayout(#[napi(skip)] pub wgpu::PipelineLayout);
 
 #[napi(object, js_name = "GPUPipelineLayoutDescriptor")]
 pub struct GPUPipelineLayoutDescriptor {
-    pub bind_group_layouts: Vec<ClassInstance<'static, GPUShaderModule>>,
+    pub bind_group_layouts: Vec<ClassInstance<'static, GPUBindGroupLayout>>,
     pub label: Option<String>,
 }
 
