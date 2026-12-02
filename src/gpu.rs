@@ -153,7 +153,7 @@ impl GPUCommandEncoder {
                     false => None,
                     true => Some(wgpu::Operations {
                         load: match value.stencil_load_op.as_ref().unwrap().as_str() {
-                            "clear" => wgpu::LoadOp::Clear(value.stencil_clear_value.unwrap()),
+                            "clear" => wgpu::LoadOp::Clear(value.stencil_clear_value.unwrap_or(0)),
                             "load" => wgpu::LoadOp::Load,
                             _ => anyhow::bail!("Invalid depth load operation"),
                         },

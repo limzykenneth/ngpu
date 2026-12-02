@@ -24,6 +24,12 @@ export const GPUTextureUsage = {
   TRANSIENT_ATTACHMENT: 0x20,
 };
 
+export const GPUShaderStage = {
+  VERTEX: 0x1,
+  FRAGMENT: 0x2,
+  COMPUTE: 0x4,
+};
+
 export const GPUMapMode = {
   READ: 0x01,
   WRITE: 0x02,
