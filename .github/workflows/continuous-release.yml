@@ -30,7 +30,11 @@ jobs:
       run:
         shell: bash
     steps:
+      - uses: taiki-e/checkout-action@7d1e50e93dc4fb3bba58f85018fadf77898aee8b # v1.4.2
       - uses: voidzero-dev/setup-vp@v1.22.0
+        with:
+          node-version: "26"
+          cache: true
       - name: Add Rust target
         run: rustup target add ${{ matrix.target }}
       - name: Build
