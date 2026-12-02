@@ -41,6 +41,7 @@ export class Canvas {
   #context: Context | null = null;
   width: number;
   height: number;
+  readonly isP5WGPUCanvas = true;
 
   constructor(dimension?: Dimension) {
     this.#webgpuCanvas = new WebGPUCanvas(dimension);
