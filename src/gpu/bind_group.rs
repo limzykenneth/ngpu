@@ -3,7 +3,7 @@ use std::num::NonZero;
 use super::{
     GPUBuffer, GPUBufferBinding, GPUExternalTexture, GPUSampler, GPUTexture, GPUTextureView,
 };
-use napi::bindgen_prelude::{ClassInstance, Either5, Either6};
+use napi::bindgen_prelude::{ClassInstance, Either6};
 use napi_derive::napi;
 
 #[napi(js_name = "GPUBindGroup")]
@@ -43,26 +43,30 @@ pub struct GPUBindGroupLayoutDescriptor {
 pub struct GPUBindGroupLayoutEntry {
     pub binding: u32,
     pub visibility: u32,
-    pub buffer: Either5<
-        GPUBufferBindingLayout,
-        GPUExternalTextureBindingLayout,
-        GPUSamplerBindingLayout,
-        GPUStorageTextureBindingLayout,
-        GPUTextureBindingLayout,
-    >,
+    pub buffer: Option<GPUBufferBindingLayout>,
+    pub external_texture: Option<GPUExternalTextureBindingLayout>,
+    pub sampler: Option<GPUSamplerBindingLayout>,
+    pub storage_texture: Option<GPUStorageTextureBindingLayout>,
+    pub texture: Option<GPUTextureBindingLayout>,
 }
 
 impl TryFrom<GPUBindGroupLayoutEntry> for wgpu::BindGroupLayoutEntry {
     type Error = anyhow::Error;
 
     fn try_from(value: GPUBindGroupLayoutEntry) -> Result<Self, Self::Error> {
-        let ty = match value.buffer {
-            Either5::A(v) => wgpu::BindingType::try_from(v),
-            Either5::B(v) => wgpu::BindingType::try_from(v),
-            Either5::C(v) => wgpu::BindingType::try_from(v),
-            Either5::D(v) => wgpu::BindingType::try_from(v),
-            Either5::E(v) => wgpu::BindingType::try_from(v),
-        }?;
+        let ty = if let Some(buffer) = value.buffer {
+            wgpu::BindingType::try_from(buffer)?
+        } else if let Some(texture) = value.external_texture {
+            wgpu::BindingType::try_from(texture)?
+        } else if let Some(sampler) = value.sampler {
+            wgpu::BindingType::try_from(sampler)?
+        } else if let Some(texture) = value.storage_texture {
+            wgpu::BindingType::try_from(texture)?
+        } else if let Some(texture) = value.texture {
+            wgpu::BindingType::try_from(texture)?
+        } else {
+            anyhow::bail!("No valid bind group entry");
+        };
 
         Ok(Self {
             binding: value.binding,

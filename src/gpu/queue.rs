@@ -1,10 +1,9 @@
 use super::{GPUBuffer, GPUCommandBuffer, GPUExtent3D, GPUTexture};
 use napi::{
-    Either, JsValue, Unknown,
+    Either, Unknown,
     bindgen_prelude::{ArrayBuffer, Buffer, ClassInstance, FromNapiValue},
 };
 use napi_derive::napi;
-use std::ops::Bound;
 use std::sync::Arc;
 
 #[napi(js_name = "GPUQueue")]
