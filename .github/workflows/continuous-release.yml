@@ -14,7 +14,7 @@ jobs:
 
           - os: ubuntu-latest
             target: x86_64-unknown-linux-gnu
-            build: vpx napi build --esm --platform --target x86_64-unknown-linux-gnu --release -o build
+            build: vpx napi build --esm --platform --target x86_64-unknown-linux-gnu --use-napi-cross --release -o build
 
           - os: ubuntu-latest
             target: aarch64-unknown-linux-gnu
