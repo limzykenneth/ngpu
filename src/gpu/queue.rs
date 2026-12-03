@@ -65,16 +65,27 @@ impl GPUQueue {
     pub fn write_texture(
         &self,
         destination: GPUTexelCopyTextureInfo,
-        data: ArrayBuffer,
+        data: Unknown<'_>,
         layout: GPUTexelCopyBufferLayout,
         size: GPUExtent3D,
     ) -> anyhow::Result<()> {
         let destination = wgpu::TexelCopyTextureInfo::try_from(&destination)?;
         let size = wgpu::Extent3d::try_from(size)?;
         let layout = wgpu::TexelCopyBufferLayout::try_from(layout)?;
-        let data = data.as_ref();
 
-        self.0.write_texture(destination, data, layout, size);
+        match Buffer::from_unknown(data) {
+            Ok(buf) => {
+                let buf = buf.as_ref();
+                self.0.write_texture(destination, buf, layout, size);
+            }
+            Err(_) => match ArrayBuffer::from_unknown(data) {
+                Ok(buf) => {
+                    let buf = buf.as_ref();
+                    self.0.write_texture(destination, buf, layout, size);
+                }
+                Err(_) => anyhow::bail!("Unsupported data type"),
+            },
+        };
 
         Ok(())
     }
