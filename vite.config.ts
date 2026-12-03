@@ -13,7 +13,7 @@ export default defineConfig({
     dts: true,
     format: ["esm", "cjs"],
     sourcemap: true,
-    copy: "build/*.node",
+    copy: process.env.CI ? undefined : "build/*.node",
   },
   run: {
     tasks: {

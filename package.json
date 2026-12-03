@@ -25,6 +25,7 @@
     "@napi-rs/cli": "^3.10.12",
     "@types/node": "^26.6.6",
     "@types/pngjs": "^6.0.5",
+    "pkg-pr-new": "^0.0.95",
     "pngjs": "^7.0.0",
     "vite-plus": "catalog:",
     "wgpu-matrix": "^3.4.2"
@@ -49,5 +50,11 @@
       "version": "26.13.1",
       "onFail": "download"
     }
+  },
+  "optionalDependencies": {
+    "@limzykenneth/ngpu-darwin-arm64": "0.0.1",
+    "@limzykenneth/ngpu-linux-arm64-gnu": "0.0.1",
+    "@limzykenneth/ngpu-linux-x64-gnu": "0.0.1",
+    "@limzykenneth/ngpu-win32-x64-msvc": "0.0.1"
   }
 }
