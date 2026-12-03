@@ -1,5 +1,7 @@
 # ngpu
 
+[![pkg.pr.new](https://pkg.pr.new/badge/limzykenneth/ngpu)](https://pkg.pr.new/~/limzykenneth/ngpu)
+
 An implementation of the WebGPU API for Node.js based on [wgpu](https://wgpu.rs/), [winit](https://github.com/rust-windowing/winit), and [NAPI-RS](https://napi.rs).
 
 In addition to providing the WebGPU API, this package also provides a minimal canvas polyfill that runs a window using winit that wgpu and render into.

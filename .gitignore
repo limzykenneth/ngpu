@@ -146,3 +146,4 @@ dist
 
 *.node
 build/
+npm/
