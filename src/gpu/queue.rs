@@ -1,7 +1,7 @@
 use super::{GPUBuffer, GPUCommandBuffer, GPUExtent3D, GPUTexture};
 use napi::{
     Either, Unknown,
-    bindgen_prelude::{ArrayBuffer, Buffer, ClassInstance, FromNapiValue},
+    bindgen_prelude::{ArrayBuffer, Buffer, ClassInstance, Env, FromNapiValue, PromiseRaw},
 };
 use napi_derive::napi;
 use std::sync::Arc;
@@ -88,6 +88,35 @@ impl GPUQueue {
         };
 
         Ok(())
+    }
+
+    #[napi]
+    pub fn on_submitted_work_done<'env>(
+        &self,
+        env: &'env Env,
+    ) -> napi::Result<PromiseRaw<'env, ()>> {
+        let (tx, rx) =
+            tokio::sync::oneshot::channel::<std::result::Result<(), wgpu::BufferAsyncError>>();
+
+        let callback = move || {
+            let _ = tx.send(Ok(()));
+        };
+
+        self.0.on_submitted_work_done(callback);
+
+        Ok(env.spawn_future(async move {
+            match rx.await {
+                Ok(Ok(())) => Ok(()),
+                Ok(Err(e)) => Err(napi::Error::new(
+                    napi::Status::GenericFailure,
+                    format!("Queue submitted work done failed: {e:?}"),
+                )),
+                Err(_) => Err(napi::Error::new(
+                    napi::Status::GenericFailure,
+                    "Queue submitted work done channel closed unexpectedly",
+                )),
+            }
+        })?)
     }
 }
 
