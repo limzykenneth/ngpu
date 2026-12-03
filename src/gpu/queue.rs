@@ -1,10 +1,9 @@
 use super::{GPUBuffer, GPUCommandBuffer, GPUExtent3D, GPUTexture};
 use napi::{
-    Either, JsValue, Unknown,
-    bindgen_prelude::{ArrayBuffer, Buffer, ClassInstance, FromNapiValue},
+    Either, Unknown,
+    bindgen_prelude::{ArrayBuffer, Buffer, ClassInstance, Env, FromNapiValue, PromiseRaw},
 };
 use napi_derive::napi;
-use std::ops::Bound;
 use std::sync::Arc;
 
 #[napi(js_name = "GPUQueue")]
@@ -66,18 +65,58 @@ impl GPUQueue {
     pub fn write_texture(
         &self,
         destination: GPUTexelCopyTextureInfo,
-        data: ArrayBuffer,
+        data: Unknown<'_>,
         layout: GPUTexelCopyBufferLayout,
         size: GPUExtent3D,
     ) -> anyhow::Result<()> {
         let destination = wgpu::TexelCopyTextureInfo::try_from(&destination)?;
         let size = wgpu::Extent3d::try_from(size)?;
         let layout = wgpu::TexelCopyBufferLayout::try_from(layout)?;
-        let data = data.as_ref();
 
-        self.0.write_texture(destination, data, layout, size);
+        match Buffer::from_unknown(data) {
+            Ok(buf) => {
+                let buf = buf.as_ref();
+                self.0.write_texture(destination, buf, layout, size);
+            }
+            Err(_) => match ArrayBuffer::from_unknown(data) {
+                Ok(buf) => {
+                    let buf = buf.as_ref();
+                    self.0.write_texture(destination, buf, layout, size);
+                }
+                Err(_) => anyhow::bail!("Unsupported data type"),
+            },
+        };
 
         Ok(())
+    }
+
+    #[napi]
+    pub fn on_submitted_work_done<'env>(
+        &self,
+        env: &'env Env,
+    ) -> napi::Result<PromiseRaw<'env, ()>> {
+        let (tx, rx) =
+            tokio::sync::oneshot::channel::<std::result::Result<(), wgpu::BufferAsyncError>>();
+
+        let callback = move || {
+            let _ = tx.send(Ok(()));
+        };
+
+        self.0.on_submitted_work_done(callback);
+
+        Ok(env.spawn_future(async move {
+            match rx.await {
+                Ok(Ok(())) => Ok(()),
+                Ok(Err(e)) => Err(napi::Error::new(
+                    napi::Status::GenericFailure,
+                    format!("Queue submitted work done failed: {e:?}"),
+                )),
+                Err(_) => Err(napi::Error::new(
+                    napi::Status::GenericFailure,
+                    "Queue submitted work done channel closed unexpectedly",
+                )),
+            }
+        })?)
     }
 }
 

@@ -304,6 +304,10 @@ impl Context {
 
     #[napi]
     pub fn get_current_texture(&mut self) -> anyhow::Result<Option<GPUTexture>> {
+        if let Some(surface) = &self.current_texture {
+            return Ok(Some(GPUTexture(surface.texture.clone())));
+        };
+
         let (current_texture, surface_texture) = match self.surface.get_current_texture() {
             wgpu::CurrentSurfaceTexture::Success(surface_texture) => {
                 (GPUTexture(surface_texture.texture.clone()), surface_texture)
