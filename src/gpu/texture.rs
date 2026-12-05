@@ -11,6 +11,31 @@ impl GPUTexture {
         let descriptor = wgpu::TextureViewDescriptor::default();
         GPUTextureView(self.0.create_view(&descriptor))
     }
+
+    #[napi(getter)]
+    pub fn width(&self) -> u32 {
+        self.0.width()
+    }
+
+    #[napi(getter)]
+    pub fn height(&self) -> u32 {
+        self.0.height()
+    }
+
+    #[napi(getter)]
+    pub fn depth_or_array_layers(&self) -> u32 {
+        self.0.depth_or_array_layers()
+    }
+
+    #[napi(getter)]
+    pub fn mip_level_count(&self) -> u32 {
+        self.0.mip_level_count()
+    }
+
+    #[napi(getter)]
+    pub fn sample_count(&self) -> u32 {
+        self.0.sample_count()
+    }
 }
 
 #[napi(js_name = "GPUTextureView")]
