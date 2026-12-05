@@ -260,6 +260,8 @@ impl ApplicationHandler for Canvas {
 pub struct ContextConfigureOptions {
     pub device: ClassInstance<'static, GPUDevice>,
     pub format: String,
+    pub usage: Option<u32>,
+    pub alpha_mode: Option<String>,
 }
 
 #[napi]
@@ -289,12 +291,18 @@ impl Context {
         self.surface.configure(
             &self.device.clone().as_ref().unwrap().device,
             &wgpu::SurfaceConfiguration {
-                usage: wgpu::TextureUsages::RENDER_ATTACHMENT,
+                usage: options
+                    .usage
+                    .and_then(wgpu::TextureUsages::from_bits)
+                    .unwrap_or(wgpu::TextureUsages::RENDER_ATTACHMENT),
                 format: serde_plain::from_str(&options.format).unwrap(),
                 width: self.width,
                 height: self.height,
                 present_mode: wgpu::PresentMode::AutoNoVsync,
-                alpha_mode: wgpu::CompositeAlphaMode::Opaque,
+                alpha_mode: match options.alpha_mode.as_deref() {
+                    Some("premultiplied") => wgpu::CompositeAlphaMode::PreMultiplied,
+                    _ => wgpu::CompositeAlphaMode::Opaque,
+                },
                 desired_maximum_frame_latency: 2,
                 view_formats: vec![],
                 color_space: wgpu::SurfaceColorSpace::Auto,
