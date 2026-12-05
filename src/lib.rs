@@ -299,10 +299,11 @@ impl Context {
                 width: self.width,
                 height: self.height,
                 present_mode: wgpu::PresentMode::AutoNoVsync,
-                alpha_mode: match options.alpha_mode.as_deref() {
-                    Some("premultiplied") => wgpu::CompositeAlphaMode::PreMultiplied,
-                    _ => wgpu::CompositeAlphaMode::Opaque,
-                },
+                // Not every surface supports premultiplied alpha, which is what p5
+                // uses because transparent canvases in the browser ONLY work with that.
+                // So for now we just assume an opaque window rather than deal with
+                // possibly having to use postmultiplied alpha.
+                alpha_mode: wgpu::CompositeAlphaMode::Opaque,
                 desired_maximum_frame_latency: 2,
                 view_formats: vec![],
                 color_space: wgpu::SurfaceColorSpace::Auto,
