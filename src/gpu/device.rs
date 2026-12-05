@@ -98,9 +98,7 @@ impl GPUDevice {
         let mut fragment_targets = vec![];
         let fragment = if let Some(fragment) = &descriptor.fragment {
             for t in &fragment.targets {
-                let format: wgpu::TextureFormat = serde_plain::from_str(&t.format)?;
-                let target = wgpu::ColorTargetState::from(format);
-                fragment_targets.push(Some(target));
+                fragment_targets.push(Some(wgpu::ColorTargetState::try_from(t)?));
             }
             Some(wgpu::FragmentState {
                 module: &fragment.module.0,
