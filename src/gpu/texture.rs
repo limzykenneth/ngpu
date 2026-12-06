@@ -6,6 +6,7 @@ pub struct GPUTexture(#[napi(skip)] pub wgpu::Texture);
 
 #[napi]
 impl GPUTexture {
+    // TODO: Implement object properties as getters
     #[napi]
     pub fn create_view(&self) -> GPUTextureView {
         let descriptor = wgpu::TextureViewDescriptor::default();
