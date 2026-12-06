@@ -68,4 +68,17 @@ export class Canvas {
   addEventListener(type: string, callback: () => void) {
     this.#webgpuCanvas.addEventListener(type, callback);
   }
+
+  getBoundingClientRect() {
+    return {
+      x: 0,
+      y: 0,
+      width: this.width,
+      height: this.height,
+      top: 0,
+      left: 0,
+      right: this.width,
+      bottom: this.height,
+    };
+  }
 }
