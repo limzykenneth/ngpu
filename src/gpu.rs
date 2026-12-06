@@ -408,6 +408,7 @@ pub struct GPURenderPassEncoder {
 
 #[napi]
 impl GPURenderPassEncoder {
+    // TODO: Still more methods to implement
     #[napi]
     pub fn set_pipeline(&mut self, pipeline: &GPURenderPipeline) {
         let render_pass = self.render_pass.as_mut().unwrap();
@@ -453,10 +454,28 @@ impl GPURenderPassEncoder {
     }
 
     #[napi]
-    pub fn draw_indirect() {}
+    pub fn draw_indirect(
+        &mut self,
+        indirect_buffer: ClassInstance<'static, GPUBuffer>,
+        indirect_offset: u32,
+    ) {
+        self.render_pass
+            .as_mut()
+            .unwrap()
+            .draw_indirect(&indirect_buffer.as_ref().buffer, indirect_offset as u64);
+    }
 
     #[napi]
-    pub fn draw_indexed_indirect() {}
+    pub fn draw_indexed_indirect(
+        &mut self,
+        indirect_buffer: ClassInstance<'static, GPUBuffer>,
+        indirect_offset: u32,
+    ) {
+        self.render_pass
+            .as_mut()
+            .unwrap()
+            .draw_indexed_indirect(&indirect_buffer.as_ref().buffer, indirect_offset as u64);
+    }
 
     #[napi]
     pub fn set_index_buffer(&mut self, buffer: &GPUBuffer, index_format: String) {
@@ -486,7 +505,12 @@ impl GPURenderPassEncoder {
     }
 
     #[napi]
-    pub fn set_stencil_reference() {}
+    pub fn set_stencil_reference(&mut self, reference: u32) {
+        self.render_pass
+            .as_mut()
+            .unwrap()
+            .set_stencil_reference(reference);
+    }
 
     #[napi]
     pub fn set_bind_group(

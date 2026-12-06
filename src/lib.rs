@@ -304,6 +304,7 @@ impl Context {
 
     #[napi]
     pub fn get_current_texture(&mut self) -> anyhow::Result<Option<GPUTexture>> {
+        // NOTE: not sure this is the correct way to deal with this
         if let Some(surface) = &self.current_texture {
             return Ok(Some(GPUTexture(surface.texture.clone())));
         };
