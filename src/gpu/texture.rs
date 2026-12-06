@@ -11,6 +11,11 @@ impl GPUTexture {
         let descriptor = wgpu::TextureViewDescriptor::default();
         GPUTextureView(self.0.create_view(&descriptor))
     }
+
+    #[napi]
+    pub fn destroy(&mut self) {
+        self.0.destroy();
+    }
 }
 
 #[napi(js_name = "GPUTextureView")]
