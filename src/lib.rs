@@ -1,7 +1,9 @@
 pub mod gpu;
 
 use gpu::{GPU, device::GPUDevice, texture::GPUTexture};
-use napi::bindgen_prelude::{ClassInstance, Env, FunctionRef, JavaScriptClassExt, Reference};
+use napi::bindgen_prelude::{
+    ClassInstance, Either, Env, FunctionRef, JavaScriptClassExt, Reference,
+};
 use napi_derive::napi;
 use std::sync::Arc;
 use std::time::Duration;
@@ -50,7 +52,7 @@ pub struct Canvas {
     pub width: Option<u32>,
     pub height: Option<u32>,
     cursor_position: Option<LogicalPosition<u32>>,
-    event_handlers: HashMap<String, Vec<FunctionRef<(), ()>>>,
+    event_handlers: HashMap<String, Vec<FunctionRef<Either<PointerEvent, KeyboardEvent>, ()>>>,
     current_env: Option<Env>,
 }
 
@@ -120,7 +122,11 @@ impl Canvas {
     }
 
     #[napi]
-    pub fn add_event_listener(&mut self, event_type: String, callback: FunctionRef<(), ()>) {
+    pub fn add_event_listener(
+        &mut self,
+        event_type: String,
+        callback: FunctionRef<Either<PointerEvent, KeyboardEvent>, ()>,
+    ) {
         // self.click_callbacks.push(callback);
         match self.event_handlers.get(&event_type) {
             None => {
@@ -194,6 +200,37 @@ impl ApplicationHandler for Canvas {
                 let logical_position: LogicalPosition<u32> =
                     position.to_logical(win.scale_factor());
                 self.cursor_position = Some(logical_position);
+
+                if let Some(env) = &self.current_env {
+                    // Handle move
+                    match self.event_handlers.get(&"mousemove".to_string()) {
+                        None => (),
+                        Some(handlers) => {
+                            for func_ref in handlers {
+                                if let Ok(func) = func_ref.borrow_back(env) {
+                                    let _ = func.call(Either::A(PointerEvent {
+                                        client_x: logical_position.x,
+                                        client_y: logical_position.y,
+                                    }));
+                                }
+                            }
+                        }
+                    };
+
+                    match self.event_handlers.get(&"pointermove".to_string()) {
+                        None => (),
+                        Some(handlers) => {
+                            for func_ref in handlers {
+                                if let Ok(func) = func_ref.borrow_back(env) {
+                                    let _ = func.call(Either::A(PointerEvent {
+                                        client_x: logical_position.x,
+                                        client_y: logical_position.y,
+                                    }));
+                                }
+                            }
+                        }
+                    };
+                };
             }
             WindowEvent::MouseInput {
                 device_id: _,
@@ -215,7 +252,10 @@ impl ApplicationHandler for Canvas {
                             Some(handlers) => {
                                 for func_ref in handlers {
                                     if let Ok(func) = func_ref.borrow_back(env) {
-                                        let _ = func.call(());
+                                        let _ = func.call(Either::A(PointerEvent {
+                                            client_x: self.cursor_position.unwrap().x,
+                                            client_y: self.cursor_position.unwrap().y,
+                                        }));
                                     }
                                 }
                             }
@@ -229,7 +269,7 @@ impl ApplicationHandler for Canvas {
                 is_synthetic: _,
             } => {
                 let _code = &event.physical_key;
-                let _key = &event.logical_key;
+                let key = &event.logical_key;
                 let state = &event.state;
 
                 // Keyboard released
@@ -241,7 +281,10 @@ impl ApplicationHandler for Canvas {
                             Some(handlers) => {
                                 for func_ref in handlers {
                                     if let Ok(func) = func_ref.borrow_back(env) {
-                                        let _ = func.call(());
+                                        let _ = func.call(Either::B(KeyboardEvent {
+                                            key: key.to_text().unwrap().to_string(),
+                                            // code: code.,
+                                        }));
                                     }
                                 }
                             }
@@ -254,6 +297,18 @@ impl ApplicationHandler for Canvas {
             _ => {}
         }
     }
+}
+
+#[napi(object)]
+pub struct PointerEvent {
+    pub client_x: u32,
+    pub client_y: u32,
+}
+
+#[napi(object)]
+pub struct KeyboardEvent {
+    pub key: String,
+    // pub code: String,
 }
 
 #[napi(object)]
