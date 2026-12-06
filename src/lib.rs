@@ -1,13 +1,16 @@
+pub mod events;
 pub mod gpu;
 
+use events::*;
 use gpu::{GPU, device::GPUDevice, texture::GPUTexture};
 use napi::bindgen_prelude::{
-    ClassInstance, Either, Env, FunctionRef, JavaScriptClassExt, Reference,
+    ClassInstance, Either3, Env, FunctionRef, JavaScriptClassExt, Reference,
 };
 use napi_derive::napi;
 use std::sync::Arc;
 use std::time::Duration;
 use std::{cell::RefCell, collections::HashMap};
+use winit::event::MouseScrollDelta::LineDelta;
 
 use winit::{
     application::ApplicationHandler,
@@ -43,6 +46,8 @@ pub struct CanvasDimension {
     pub height: u32,
 }
 
+type Event = Either3<PointerEvent, KeyboardEvent, WheelEvent>;
+
 #[napi(js_name = "Canvas")]
 pub struct Canvas {
     window: Option<Arc<Window>>,
@@ -52,7 +57,8 @@ pub struct Canvas {
     pub width: Option<u32>,
     pub height: Option<u32>,
     cursor_position: Option<LogicalPosition<u32>>,
-    event_handlers: HashMap<String, Vec<FunctionRef<Either<PointerEvent, KeyboardEvent>, ()>>>,
+    previous_cursor_position: Option<LogicalPosition<u32>>,
+    event_handlers: HashMap<String, Vec<FunctionRef<Event, ()>>>,
     current_env: Option<Env>,
 }
 
@@ -74,6 +80,7 @@ impl Canvas {
             width: None,
             height: None,
             cursor_position: None,
+            previous_cursor_position: None,
             event_handlers: HashMap::new(),
             current_env: None,
         };
@@ -122,11 +129,7 @@ impl Canvas {
     }
 
     #[napi]
-    pub fn add_event_listener(
-        &mut self,
-        event_type: String,
-        callback: FunctionRef<Either<PointerEvent, KeyboardEvent>, ()>,
-    ) {
+    pub fn add_event_listener(&mut self, event_type: String, callback: FunctionRef<Event, ()>) {
         // self.click_callbacks.push(callback);
         match self.event_handlers.get(&event_type) {
             None => {
@@ -199,33 +202,83 @@ impl ApplicationHandler for Canvas {
             } => {
                 let logical_position: LogicalPosition<u32> =
                     position.to_logical(win.scale_factor());
+                self.previous_cursor_position = self.cursor_position.take();
                 self.cursor_position = Some(logical_position);
 
                 if let Some(env) = &self.current_env {
                     // Handle move
-                    match self.event_handlers.get(&"mousemove".to_string()) {
+                    match self.event_handlers.get("mousemove") {
                         None => (),
                         Some(handlers) => {
                             for func_ref in handlers {
                                 if let Ok(func) = func_ref.borrow_back(env) {
-                                    let _ = func.call(Either::A(PointerEvent {
+                                    let _ = func.call(Either3::A(PointerEvent {
                                         client_x: logical_position.x,
                                         client_y: logical_position.y,
+                                        movement_x: match self.previous_cursor_position {
+                                            None => 0,
+                                            Some(pos) => logical_position.x as i32 - pos.x as i32,
+                                        },
+                                        movement_y: match self.previous_cursor_position {
+                                            None => 0,
+                                            Some(pos) => logical_position.y as i32 - pos.y as i32,
+                                        },
                                     }));
                                 }
                             }
                         }
                     };
 
-                    match self.event_handlers.get(&"pointermove".to_string()) {
+                    match self.event_handlers.get("pointermove") {
                         None => (),
                         Some(handlers) => {
                             for func_ref in handlers {
                                 if let Ok(func) = func_ref.borrow_back(env) {
-                                    let _ = func.call(Either::A(PointerEvent {
-                                        client_x: logical_position.x,
-                                        client_y: logical_position.y,
-                                    }));
+                                    let _ = func.call(
+                                        PointerEvent {
+                                            client_x: logical_position.x,
+                                            client_y: logical_position.y,
+                                            movement_x: match self.previous_cursor_position {
+                                                None => 0,
+                                                Some(pos) => {
+                                                    logical_position.x as i32 - pos.x as i32
+                                                }
+                                            },
+                                            movement_y: match self.previous_cursor_position {
+                                                None => 0,
+                                                Some(pos) => {
+                                                    logical_position.y as i32 - pos.y as i32
+                                                }
+                                            },
+                                        }
+                                        .into(),
+                                    );
+                                }
+                            }
+                        }
+                    };
+                };
+            }
+            WindowEvent::MouseWheel {
+                device_id: _,
+                delta,
+                phase: _,
+            } => {
+                if let Some(env) = &self.current_env {
+                    match self.event_handlers.get("wheel") {
+                        None => (),
+                        Some(handlers) => {
+                            for func_ref in handlers {
+                                if let Ok(func) = func_ref.borrow_back(env) {
+                                    let _ = func.call(
+                                        WheelEvent {
+                                            delta_y: match delta {
+                                                LineDelta(_wx, wy) => wy as f64,
+                                                _ => 0.0,
+                                            },
+                                        }
+                                        .into(),
+                                    );
                                 }
                             }
                         }
@@ -234,30 +287,200 @@ impl ApplicationHandler for Canvas {
             }
             WindowEvent::MouseInput {
                 device_id: _,
-                state: _,
+                state,
                 button,
             } => {
-                // Left mouse button down
-                if button == MouseButton::Left && self.cursor_position != None {
-                    println!(
-                        "click: {:?}, {:?}",
-                        self.cursor_position.unwrap().x,
-                        self.cursor_position.unwrap().y
-                    );
-
-                    if let Some(env) = &self.current_env {
-                        // Handle click
-                        match self.event_handlers.get(&"click".to_string()) {
-                            None => (),
-                            Some(handlers) => {
-                                for func_ref in handlers {
-                                    if let Ok(func) = func_ref.borrow_back(env) {
-                                        let _ = func.call(Either::A(PointerEvent {
-                                            client_x: self.cursor_position.unwrap().x,
-                                            client_y: self.cursor_position.unwrap().y,
-                                        }));
+                if let Some(env) = &self.current_env {
+                    // Left mouse button down
+                    if button == MouseButton::Left && self.cursor_position != None {
+                        match state {
+                            ElementState::Pressed => {
+                                // Handle pressed
+                                match self.event_handlers.get("mousedown") {
+                                    None => (),
+                                    Some(handlers) => {
+                                        for func_ref in handlers {
+                                            if let Ok(func) = func_ref.borrow_back(env) {
+                                                let _ = func.call(
+                                                    PointerEvent {
+                                                        client_x: self.cursor_position.unwrap().x,
+                                                        client_y: self.cursor_position.unwrap().y,
+                                                        movement_x: match self
+                                                            .previous_cursor_position
+                                                        {
+                                                            None => 0,
+                                                            Some(pos) => {
+                                                                self.cursor_position.unwrap().x
+                                                                    as i32
+                                                                    - pos.x as i32
+                                                            }
+                                                        },
+                                                        movement_y: match self
+                                                            .previous_cursor_position
+                                                        {
+                                                            None => 0,
+                                                            Some(pos) => {
+                                                                self.cursor_position.unwrap().y
+                                                                    as i32
+                                                                    - pos.y as i32
+                                                            }
+                                                        },
+                                                    }
+                                                    .into(),
+                                                );
+                                            }
+                                        }
                                     }
-                                }
+                                };
+                                match self.event_handlers.get("pointerdown") {
+                                    None => (),
+                                    Some(handlers) => {
+                                        for func_ref in handlers {
+                                            if let Ok(func) = func_ref.borrow_back(env) {
+                                                let _ = func.call(
+                                                    PointerEvent {
+                                                        client_x: self.cursor_position.unwrap().x,
+                                                        client_y: self.cursor_position.unwrap().y,
+                                                        movement_x: match self
+                                                            .previous_cursor_position
+                                                        {
+                                                            None => 0,
+                                                            Some(pos) => {
+                                                                self.cursor_position.unwrap().x
+                                                                    as i32
+                                                                    - pos.x as i32
+                                                            }
+                                                        },
+                                                        movement_y: match self
+                                                            .previous_cursor_position
+                                                        {
+                                                            None => 0,
+                                                            Some(pos) => {
+                                                                self.cursor_position.unwrap().y
+                                                                    as i32
+                                                                    - pos.y as i32
+                                                            }
+                                                        },
+                                                    }
+                                                    .into(),
+                                                );
+                                            }
+                                        }
+                                    }
+                                };
+                            }
+                            ElementState::Released => {
+                                // Handle click
+                                match self.event_handlers.get("click") {
+                                    None => (),
+                                    Some(handlers) => {
+                                        for func_ref in handlers {
+                                            if let Ok(func) = func_ref.borrow_back(env) {
+                                                let _ = func.call(
+                                                    PointerEvent {
+                                                        client_x: self.cursor_position.unwrap().x,
+                                                        client_y: self.cursor_position.unwrap().y,
+                                                        movement_x: match self
+                                                            .previous_cursor_position
+                                                        {
+                                                            None => 0,
+                                                            Some(pos) => {
+                                                                self.cursor_position.unwrap().x
+                                                                    as i32
+                                                                    - pos.x as i32
+                                                            }
+                                                        },
+                                                        movement_y: match self
+                                                            .previous_cursor_position
+                                                        {
+                                                            None => 0,
+                                                            Some(pos) => {
+                                                                self.cursor_position.unwrap().y
+                                                                    as i32
+                                                                    - pos.y as i32
+                                                            }
+                                                        },
+                                                    }
+                                                    .into(),
+                                                );
+                                            }
+                                        }
+                                    }
+                                };
+
+                                // Handle release
+                                match self.event_handlers.get("mouseup") {
+                                    None => (),
+                                    Some(handlers) => {
+                                        for func_ref in handlers {
+                                            if let Ok(func) = func_ref.borrow_back(env) {
+                                                let _ = func.call(
+                                                    PointerEvent {
+                                                        client_x: self.cursor_position.unwrap().x,
+                                                        client_y: self.cursor_position.unwrap().y,
+                                                        movement_x: match self
+                                                            .previous_cursor_position
+                                                        {
+                                                            None => 0,
+                                                            Some(pos) => {
+                                                                self.cursor_position.unwrap().x
+                                                                    as i32
+                                                                    - pos.x as i32
+                                                            }
+                                                        },
+                                                        movement_y: match self
+                                                            .previous_cursor_position
+                                                        {
+                                                            None => 0,
+                                                            Some(pos) => {
+                                                                self.cursor_position.unwrap().y
+                                                                    as i32
+                                                                    - pos.y as i32
+                                                            }
+                                                        },
+                                                    }
+                                                    .into(),
+                                                );
+                                            }
+                                        }
+                                    }
+                                };
+                                match self.event_handlers.get("pointerup") {
+                                    None => (),
+                                    Some(handlers) => {
+                                        for func_ref in handlers {
+                                            if let Ok(func) = func_ref.borrow_back(env) {
+                                                let _ = func.call(
+                                                    PointerEvent {
+                                                        client_x: self.cursor_position.unwrap().x,
+                                                        client_y: self.cursor_position.unwrap().y,
+                                                        movement_x: match self
+                                                            .previous_cursor_position
+                                                        {
+                                                            None => 0,
+                                                            Some(pos) => {
+                                                                self.cursor_position.unwrap().x
+                                                                    as i32
+                                                                    - pos.x as i32
+                                                            }
+                                                        },
+                                                        movement_y: match self
+                                                            .previous_cursor_position
+                                                        {
+                                                            None => 0,
+                                                            Some(pos) => {
+                                                                self.cursor_position.unwrap().y
+                                                                    as i32
+                                                                    - pos.y as i32
+                                                            }
+                                                        },
+                                                    }
+                                                    .into(),
+                                                );
+                                            }
+                                        }
+                                    }
+                                };
                             }
                         };
                     };
@@ -276,39 +499,28 @@ impl ApplicationHandler for Canvas {
                 if state == &ElementState::Released {
                     if let Some(env) = &self.current_env {
                         // Handle key released
-                        match self.event_handlers.get(&"keyup".to_string()) {
+                        match self.event_handlers.get("keyup") {
                             None => (),
                             Some(handlers) => {
                                 for func_ref in handlers {
                                     if let Ok(func) = func_ref.borrow_back(env) {
-                                        let _ = func.call(Either::B(KeyboardEvent {
-                                            key: key.to_text().unwrap().to_string(),
-                                            // code: code.,
-                                        }));
+                                        let _ = func.call(
+                                            KeyboardEvent {
+                                                key: key.to_text().unwrap().to_string(),
+                                                // code: code.,
+                                            }
+                                            .into(),
+                                        );
                                     }
                                 }
                             }
                         };
                     };
                 };
-
-                // println!("{:?}", event);
             }
             _ => {}
         }
     }
-}
-
-#[napi(object)]
-pub struct PointerEvent {
-    pub client_x: u32,
-    pub client_y: u32,
-}
-
-#[napi(object)]
-pub struct KeyboardEvent {
-    pub key: String,
-    // pub code: String,
 }
 
 #[napi(object)]
