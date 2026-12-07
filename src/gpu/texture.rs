@@ -6,15 +6,19 @@ pub struct GPUTexture(#[napi(skip)] pub wgpu::Texture);
 
 #[napi]
 impl GPUTexture {
-    #[napi]
-    pub fn create_view(&self) -> GPUTextureView {
-        let descriptor = wgpu::TextureViewDescriptor::default();
-        GPUTextureView(self.0.create_view(&descriptor))
+    #[napi(getter)]
+    pub fn depth_or_array_layers(&self) -> u32 {
+        self.0.depth_or_array_layers()
     }
 
     #[napi(getter)]
-    pub fn width(&self) -> u32 {
-        self.0.width()
+    pub fn dimension(&self) -> anyhow::Result<String> {
+        Ok(serde_plain::to_string(&self.0.dimension())?)
+    }
+
+    #[napi(getter)]
+    pub fn format(&self) -> anyhow::Result<String> {
+        Ok(serde_plain::to_string(&self.0.format())?)
     }
 
     #[napi(getter)]
@@ -23,8 +27,9 @@ impl GPUTexture {
     }
 
     #[napi(getter)]
-    pub fn depth_or_array_layers(&self) -> u32 {
-        self.0.depth_or_array_layers()
+    pub fn label(&self) -> String {
+        // wgpu has no direct access to label string
+        "".to_string()
     }
 
     #[napi(getter)]
@@ -35,6 +40,27 @@ impl GPUTexture {
     #[napi(getter)]
     pub fn sample_count(&self) -> u32 {
         self.0.sample_count()
+    }
+
+    #[napi(getter)]
+    pub fn usage(&self) -> u32 {
+        self.0.usage().bits()
+    }
+
+    #[napi(getter)]
+    pub fn width(&self) -> u32 {
+        self.0.width()
+    }
+
+    #[napi]
+    pub fn create_view(&self) -> GPUTextureView {
+        let descriptor = wgpu::TextureViewDescriptor::default();
+        GPUTextureView(self.0.create_view(&descriptor))
+    }
+
+    #[napi]
+    pub fn destroy(&mut self) {
+        self.0.destroy();
     }
 }
 
