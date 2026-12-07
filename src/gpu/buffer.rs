@@ -11,6 +11,26 @@ pub struct GPUBuffer {
 
 #[napi]
 impl GPUBuffer {
+    #[napi(getter)]
+    pub fn label(&self) {
+        // TODO
+    }
+
+    #[napi(getter)]
+    pub fn map_state(&self) {
+        // TODO
+    }
+
+    #[napi(getter)]
+    pub fn size(&self) {
+        // TODO
+    }
+
+    #[napi(getter)]
+    pub fn usage(&self) {
+        // TODO
+    }
+
     #[napi]
     pub fn get_mapped_range(
         &self,

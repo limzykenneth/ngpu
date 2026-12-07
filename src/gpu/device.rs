@@ -22,6 +22,31 @@ pub struct GPUDevice {
 #[napi]
 impl GPUDevice {
     #[napi(getter)]
+    pub fn adapter_info(&self) {
+        // TODO
+    }
+
+    #[napi(getter)]
+    pub fn features(&self) {
+        // TODO
+    }
+
+    #[napi(getter)]
+    pub fn label(&self) {
+        // TODO
+    }
+
+    #[napi(getter)]
+    pub fn limits(&self) {
+        // TODO
+    }
+
+    #[napi(getter)]
+    pub async fn lost(&self) {
+        // TODO
+    }
+
+    #[napi(getter)]
     pub fn queue(&self) -> GPUQueue {
         let queue = Arc::clone(&self.queue);
         GPUQueue(queue)
@@ -175,6 +200,16 @@ impl GPUDevice {
     }
 
     #[napi]
+    pub async fn create_render_pipeline_async(&self) {
+        // TODO
+    }
+
+    #[napi]
+    pub fn create_render_bundle_encoder(&self) {
+        // TODO
+    }
+
+    #[napi]
     pub fn create_compute_pipeline(
         &self,
         descriptor: GPUComputePipelineDescriptor,
@@ -214,6 +249,11 @@ impl GPUDevice {
         let pipeline = self.device.create_compute_pipeline(&pipeline_descriptor);
 
         Ok(GPUComputePipeline(pipeline))
+    }
+
+    #[napi]
+    pub async fn create_compute_pipeline_async(&self) {
+        // TODO
     }
 
     #[napi]
@@ -372,6 +412,23 @@ impl GPUDevice {
 
         Ok(GPUTexture(self.device.create_texture(&descriptor)))
     }
+
+    #[napi]
+    pub fn destroy(&self) {
+        // TODO
+    }
+
+    #[napi]
+    pub fn push_error_scope(&self) {
+        // TODO
+    }
+
+    #[napi]
+    pub fn pop_error_scope(&self) {
+        // TODO
+    }
+
+    // Events `uncapturederror`
 }
 
 #[napi(object, js_name = "GPUSamplerDescriptor")]

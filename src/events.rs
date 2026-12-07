@@ -3,6 +3,7 @@ use napi_derive::napi;
 
 #[napi(object)]
 pub struct PointerEvent {
+    pub pointer_id: u32,
     pub client_x: u32,
     pub client_y: u32,
     pub movement_x: i32,

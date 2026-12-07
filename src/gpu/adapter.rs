@@ -20,6 +20,16 @@ impl GPUAdapter {
         Ok(features)
     }
 
+    #[napi(getter)]
+    pub fn info(&self) {
+        // TODO
+    }
+
+    #[napi(getter)]
+    pub fn limits(&self) {
+        // TODO
+    }
+
     #[napi]
     pub async fn request_device(
         &self,
