@@ -572,7 +572,7 @@ impl Context {
     pub fn configure(&mut self, options: ContextConfigureOptions) -> anyhow::Result<()> {
         self.device = Some(Arc::new(options.device));
 
-        let _alpha_mode = match options.alpha_mode {
+        let alpha_mode = match options.alpha_mode {
             Some(mode) => serde_plain::from_str(&mode)?,
             None => wgpu::CompositeAlphaMode::Opaque,
         };
@@ -601,9 +601,9 @@ impl Context {
                 present_mode: wgpu::PresentMode::AutoNoVsync,
                 // Not every surface supports premultiplied alpha, which is what p5
                 // uses because transparent canvases in the browser ONLY work with that.
-                // So for now we just assume an opaque window rather than deal with
-                // possibly having to use postmultiplied alpha.
-                alpha_mode: wgpu::CompositeAlphaMode::Opaque,
+                // I'm passing it through here because p5's code will pick the right
+                // default for node, but heads up! Not all values work!!
+                alpha_mode,
                 desired_maximum_frame_latency: 2,
                 view_formats,
                 color_space,
