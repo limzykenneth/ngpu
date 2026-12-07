@@ -645,6 +645,10 @@ impl Context {
         Ok(Some(current_texture))
     }
 
+    pub fn get_configuration(&self) {
+        // TODO
+    }
+
     pub fn present_texture(&mut self) {
         if let Some(texture) = self.current_texture.take() {
             self.device.as_ref().unwrap().queue.present(texture);

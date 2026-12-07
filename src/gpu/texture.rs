@@ -116,20 +116,3 @@ impl TryFrom<GPUExtent3D> for wgpu::Extent3d {
         })
     }
 }
-
-// impl<'a> TryFrom<GPUTextureDescriptor> for wgpu::TextureDescriptor<'a> {
-//     type Error = anyhow::Error;
-//
-//     fn try_from(value: GPUTextureDescriptor) -> Result<Self, Self::Error> {
-//         Ok(Self {
-//             label: value.label.as_deref(),
-//             // size:
-//             mip_level_count: value.mip_level_count.unwrap_or(1),
-//             sample_count: value.sample_count.unwrap_or(1),
-//             dimension: serde_plain::from_str(&value.dimension.unwrap_or("2d".to_string()))?,
-//             format: serde_plain::from_str(&value.format)?,
-//             usage: wgpu::TextureUsages::from_bits(value.usage).unwrap(),
-//             view_formats:
-//         })
-//     }
-// }
