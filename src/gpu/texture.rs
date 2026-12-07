@@ -6,7 +6,52 @@ pub struct GPUTexture(#[napi(skip)] pub wgpu::Texture);
 
 #[napi]
 impl GPUTexture {
-    // TODO: Implement object properties as getters
+    #[napi(getter)]
+    pub fn depth_or_array_layers(&self) -> u32 {
+        self.0.depth_or_array_layers()
+    }
+
+    #[napi(getter)]
+    pub fn dimension(&self) -> anyhow::Result<String> {
+        Ok(serde_plain::to_string(&self.0.dimension())?)
+    }
+
+    #[napi(getter)]
+    pub fn format(&self) -> anyhow::Result<String> {
+        Ok(serde_plain::to_string(&self.0.format())?)
+    }
+
+    #[napi(getter)]
+    pub fn height(&self) -> u32 {
+        self.0.height()
+    }
+
+    #[napi(getter)]
+    pub fn label(&self) -> String {
+        // wgpu has no direct access to label string
+        "".to_string()
+    }
+
+    #[napi(getter)]
+    pub fn mip_level_count(&self) -> u32 {
+        self.0.mip_level_count()
+    }
+
+    #[napi(getter)]
+    pub fn sample_count(&self) -> u32 {
+        self.0.sample_count()
+    }
+
+    #[napi(getter)]
+    pub fn usage(&self) -> u32 {
+        self.0.usage().bits()
+    }
+
+    #[napi(getter)]
+    pub fn width(&self) -> u32 {
+        self.0.width()
+    }
+
     #[napi]
     pub fn create_view(&self) -> GPUTextureView {
         let descriptor = wgpu::TextureViewDescriptor::default();
