@@ -58,6 +58,7 @@ pub struct Canvas {
     pub height: Option<u32>,
     cursor_position: Option<LogicalPosition<u32>>,
     previous_cursor_position: Option<LogicalPosition<u32>>,
+    mouse_button_status: u32,
     event_handlers: HashMap<String, Vec<FunctionRef<Event, ()>>>,
     current_env: Option<Env>,
 }
@@ -81,6 +82,7 @@ impl Canvas {
             height: None,
             cursor_position: None,
             previous_cursor_position: None,
+            mouse_button_status: 0,
             event_handlers: HashMap::new(),
             current_env: None,
         };
@@ -215,6 +217,7 @@ impl ApplicationHandler for Canvas {
                         for func_ref in handlers {
                             if let Ok(func) = func_ref.borrow_back(env) {
                                 let _ = func.call(Either3::A(PointerEvent {
+                                    pointer_id: 1,
                                     client_x: logical_position.x,
                                     client_y: logical_position.y,
                                     movement_x: match self.previous_cursor_position {
@@ -225,6 +228,7 @@ impl ApplicationHandler for Canvas {
                                         None => 0,
                                         Some(pos) => logical_position.y as i32 - pos.y as i32,
                                     },
+                                    buttons: self.mouse_button_status,
                                 }));
                             }
                         }
@@ -238,6 +242,7 @@ impl ApplicationHandler for Canvas {
                             if let Ok(func) = func_ref.borrow_back(env) {
                                 let _ = func.call(
                                     PointerEvent {
+                                        pointer_id: 1,
                                         client_x: logical_position.x,
                                         client_y: logical_position.y,
                                         movement_x: match self.previous_cursor_position {
@@ -248,6 +253,7 @@ impl ApplicationHandler for Canvas {
                                             None => 0,
                                             Some(pos) => logical_position.y as i32 - pos.y as i32,
                                         },
+                                        buttons: self.mouse_button_status,
                                     }
                                     .into(),
                                 );
@@ -289,6 +295,9 @@ impl ApplicationHandler for Canvas {
                 if button == MouseButton::Left && self.cursor_position != None {
                     match state {
                         ElementState::Pressed => {
+                            // TODO: Granularly identify mouse button
+                            self.mouse_button_status = 1;
+
                             // Handle pressed
                             match self.event_handlers.get("mousedown") {
                                 None => (),
@@ -297,6 +306,7 @@ impl ApplicationHandler for Canvas {
                                         if let Ok(func) = func_ref.borrow_back(env) {
                                             let _ = func.call(
                                                 PointerEvent {
+                                                    pointer_id: 1,
                                                     client_x: self.cursor_position.unwrap().x,
                                                     client_y: self.cursor_position.unwrap().y,
                                                     movement_x: match self.previous_cursor_position
@@ -315,6 +325,7 @@ impl ApplicationHandler for Canvas {
                                                                 - pos.y as i32
                                                         }
                                                     },
+                                                    buttons: self.mouse_button_status,
                                                 }
                                                 .into(),
                                             );
@@ -330,6 +341,7 @@ impl ApplicationHandler for Canvas {
                                         if let Ok(func) = func_ref.borrow_back(env) {
                                             let _ = func.call(
                                                 PointerEvent {
+                                                    pointer_id: 1,
                                                     client_x: self.cursor_position.unwrap().x,
                                                     client_y: self.cursor_position.unwrap().y,
                                                     movement_x: match self.previous_cursor_position
@@ -348,6 +360,7 @@ impl ApplicationHandler for Canvas {
                                                                 - pos.y as i32
                                                         }
                                                     },
+                                                    buttons: self.mouse_button_status,
                                                 }
                                                 .into(),
                                             );
@@ -357,6 +370,9 @@ impl ApplicationHandler for Canvas {
                             };
                         }
                         ElementState::Released => {
+                            // TODO: Granularly identify mouse button
+                            self.mouse_button_status = 0;
+
                             // Handle click
                             match self.event_handlers.get("click") {
                                 None => (),
@@ -365,6 +381,7 @@ impl ApplicationHandler for Canvas {
                                         if let Ok(func) = func_ref.borrow_back(env) {
                                             let _ = func.call(
                                                 PointerEvent {
+                                                    pointer_id: 1,
                                                     client_x: self.cursor_position.unwrap().x,
                                                     client_y: self.cursor_position.unwrap().y,
                                                     movement_x: match self.previous_cursor_position
@@ -383,6 +400,7 @@ impl ApplicationHandler for Canvas {
                                                                 - pos.y as i32
                                                         }
                                                     },
+                                                    buttons: self.mouse_button_status,
                                                 }
                                                 .into(),
                                             );
@@ -399,6 +417,7 @@ impl ApplicationHandler for Canvas {
                                         if let Ok(func) = func_ref.borrow_back(env) {
                                             let _ = func.call(
                                                 PointerEvent {
+                                                    pointer_id: 1,
                                                     client_x: self.cursor_position.unwrap().x,
                                                     client_y: self.cursor_position.unwrap().y,
                                                     movement_x: match self.previous_cursor_position
@@ -417,6 +436,7 @@ impl ApplicationHandler for Canvas {
                                                                 - pos.y as i32
                                                         }
                                                     },
+                                                    buttons: self.mouse_button_status,
                                                 }
                                                 .into(),
                                             );
@@ -432,6 +452,7 @@ impl ApplicationHandler for Canvas {
                                         if let Ok(func) = func_ref.borrow_back(env) {
                                             let _ = func.call(
                                                 PointerEvent {
+                                                    pointer_id: 1,
                                                     client_x: self.cursor_position.unwrap().x,
                                                     client_y: self.cursor_position.unwrap().y,
                                                     movement_x: match self.previous_cursor_position
@@ -450,6 +471,7 @@ impl ApplicationHandler for Canvas {
                                                                 - pos.y as i32
                                                         }
                                                     },
+                                                    buttons: self.mouse_button_status,
                                                 }
                                                 .into(),
                                             );
