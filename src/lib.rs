@@ -519,8 +519,18 @@ impl ApplicationHandler for Canvas {
 
 #[napi(object)]
 pub struct ContextConfigureOptions {
+    pub alpha_mode: Option<String>,
+    pub color_space: Option<String>,
     pub device: ClassInstance<'static, GPUDevice>,
     pub format: String,
+    pub tone_mapping: Option<ContextToneMappingOptions>,
+    pub usage: Option<u32>,
+    pub view_formats: Option<Vec<String>>,
+}
+
+#[napi(object)]
+pub struct ContextToneMappingOptions {
+    pub mode: Option<String>,
 }
 
 #[napi]
@@ -545,22 +555,44 @@ impl Context {
     }
 
     #[napi]
-    pub fn configure(&mut self, options: ContextConfigureOptions) {
+    pub fn configure(&mut self, options: ContextConfigureOptions) -> anyhow::Result<()> {
         self.device = Some(Arc::new(options.device));
+
+        let alpha_mode = match options.alpha_mode {
+            Some(mode) => serde_plain::from_str(&mode)?,
+            None => wgpu::CompositeAlphaMode::Opaque,
+        };
+        let color_space = match options.color_space {
+            Some(space) => serde_plain::from_str(&space)?,
+            None => wgpu::SurfaceColorSpace::Auto,
+        };
+        let view_formats: Vec<wgpu::TextureFormat> = match options.view_formats {
+            None => vec![],
+            Some(formats) => formats
+                .iter()
+                .map(|f| serde_plain::from_str(&f).unwrap())
+                .collect(),
+        };
+
         self.surface.configure(
             &self.device.clone().as_ref().unwrap().device,
             &wgpu::SurfaceConfiguration {
-                usage: wgpu::TextureUsages::RENDER_ATTACHMENT,
+                usage: match options.usage {
+                    Some(usage) => wgpu::TextureUsages::from_bits(usage).unwrap(),
+                    None => wgpu::TextureUsages::RENDER_ATTACHMENT,
+                },
                 format: serde_plain::from_str(&options.format).unwrap(),
                 width: self.width,
                 height: self.height,
                 present_mode: wgpu::PresentMode::AutoNoVsync,
-                alpha_mode: wgpu::CompositeAlphaMode::Opaque,
+                alpha_mode,
                 desired_maximum_frame_latency: 2,
-                view_formats: vec![],
-                color_space: wgpu::SurfaceColorSpace::Auto,
+                view_formats,
+                color_space,
             },
         );
+
+        Ok(())
     }
 
     #[napi]
