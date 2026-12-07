@@ -7,6 +7,7 @@ pub struct PointerEvent {
     pub client_y: u32,
     pub movement_x: i32,
     pub movement_y: i32,
+    pub buttons: u32,
 }
 
 impl Into<Event> for PointerEvent {
