@@ -58,6 +58,7 @@ pub struct Canvas {
     pub height: Option<u32>,
     cursor_position: Option<LogicalPosition<u32>>,
     previous_cursor_position: Option<LogicalPosition<u32>>,
+    // Version of the browser MouseEvent buttons prop https://developer.mozilla.org/en-US/docs/Web/API/MouseEvent/buttons
     mouse_button_status: u32,
     event_handlers: HashMap<String, Vec<FunctionRef<Event, ()>>>,
     current_env: Option<Env>,
@@ -296,7 +297,7 @@ impl ApplicationHandler for Canvas {
                     match state {
                         ElementState::Pressed => {
                             // TODO: Granularly identify mouse button
-                            self.mouse_button_status = 1;
+                            self.mouse_button_status |= 1;
 
                             // Handle pressed
                             match self.event_handlers.get("mousedown") {
@@ -371,7 +372,7 @@ impl ApplicationHandler for Canvas {
                         }
                         ElementState::Released => {
                             // TODO: Granularly identify mouse button
-                            self.mouse_button_status = 0;
+                            self.mouse_button_status &= !1;
 
                             // Handle click
                             match self.event_handlers.get("click") {
@@ -599,14 +600,18 @@ impl Context {
         self.surface.configure(
             &self.device.clone().as_ref().unwrap().device,
             &wgpu::SurfaceConfiguration {
-                usage: match options.usage {
-                    Some(usage) => wgpu::TextureUsages::from_bits(usage).unwrap(),
-                    None => wgpu::TextureUsages::RENDER_ATTACHMENT,
-                },
+                usage: options
+                    .usage
+                    .and_then(wgpu::TextureUsages::from_bits)
+                    .unwrap_or(wgpu::TextureUsages::RENDER_ATTACHMENT),
                 format: serde_plain::from_str(&options.format).unwrap(),
                 width: self.width,
                 height: self.height,
                 present_mode: wgpu::PresentMode::AutoNoVsync,
+                // Not every surface supports premultiplied alpha, which is what p5
+                // uses because transparent canvases in the browser ONLY work with that.
+                // I'm passing it through here because p5's code will pick the right
+                // default for node, but heads up! Not all values work!!
                 alpha_mode,
                 desired_maximum_frame_latency: 2,
                 view_formats,
