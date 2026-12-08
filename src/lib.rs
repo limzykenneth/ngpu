@@ -10,7 +10,7 @@ use napi_derive::napi;
 use std::sync::Arc;
 use std::time::Duration;
 use std::{cell::RefCell, collections::HashMap};
-use winit::event::MouseScrollDelta::LineDelta;
+use winit::event::MouseScrollDelta::{LineDelta, PixelDelta};
 use winit::keyboard::{Key, PhysicalKey};
 
 use winit::{
@@ -283,8 +283,8 @@ impl ApplicationHandler for Canvas {
                                 let _ = func.call(
                                     WheelEvent {
                                         delta_y: match delta {
-                                            LineDelta(_wx, wy) => wy as f64,
-                                            _ => 0.0,
+                                            LineDelta(_wx, wy) => wy as f64 * 120.0,
+                                            PixelDelta(p) => p.to_logical(win.scale_factor()).y,
                                         },
                                     }
                                     .into(),
