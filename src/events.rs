@@ -23,7 +23,8 @@ impl Into<Event> for PointerEvent {
 #[napi(object)]
 pub struct KeyboardEvent {
     pub key: String,
-    // pub code: String,
+    pub code: String,
+    pub repeat: bool,
 }
 
 impl Into<Event> for KeyboardEvent {

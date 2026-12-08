@@ -11,6 +11,7 @@ use std::sync::Arc;
 use std::time::Duration;
 use std::{cell::RefCell, collections::HashMap};
 use winit::event::MouseScrollDelta::LineDelta;
+use winit::keyboard::{Key, PhysicalKey};
 
 use winit::{
     application::ApplicationHandler,
@@ -518,8 +519,17 @@ impl ApplicationHandler for Canvas {
                 event,
                 is_synthetic: _,
             } => {
-                let _code = &event.physical_key;
-                let key = &event.logical_key;
+                let code = match event.physical_key {
+                    PhysicalKey::Code(c) => serde_plain::to_string(&c).unwrap(),
+                    _ => return,
+                }
+                .to_string();
+                let key = match event.logical_key {
+                    Key::Named(k) => serde_plain::to_string(&k).unwrap(),
+                    Key::Character(c) => c.to_string(),
+                    _ => return,
+                };
+                let repeat = event.repeat;
                 let state = &event.state;
 
                 // Keyboard released
@@ -533,8 +543,9 @@ impl ApplicationHandler for Canvas {
                                     if let Ok(func) = func_ref.borrow_back(env) {
                                         let _ = func.call(
                                             KeyboardEvent {
-                                                key: key.to_text().unwrap().to_string(),
-                                                // code: code.,
+                                                key: key.clone(),
+                                                code: code.clone(),
+                                                repeat,
                                             }
                                             .into(),
                                         );
@@ -552,8 +563,9 @@ impl ApplicationHandler for Canvas {
                                     if let Ok(func) = func_ref.borrow_back(env) {
                                         let _ = func.call(
                                             KeyboardEvent {
-                                                key: key.to_text().unwrap().to_string(),
-                                                // code: code.,
+                                                key: key.clone(),
+                                                code: code.clone(),
+                                                repeat,
                                             }
                                             .into(),
                                         );
