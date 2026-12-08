@@ -292,196 +292,195 @@ impl ApplicationHandler for Canvas {
                 state,
                 button,
             } => {
-                // Left mouse button down
-                if button == MouseButton::Left && self.cursor_position != None {
-                    match state {
-                        ElementState::Pressed => {
-                            // TODO: Granularly identify mouse button
-                            self.mouse_button_status |= 1;
+                // Skip this event as it is a weird state
+                if self.cursor_position == None {
+                    return;
+                };
 
-                            // Handle pressed
-                            match self.event_handlers.get("mousedown") {
-                                None => (),
-                                Some(handlers) => {
-                                    for func_ref in handlers {
-                                        if let Ok(func) = func_ref.borrow_back(env) {
-                                            let _ = func.call(
-                                                PointerEvent {
-                                                    pointer_id: 1,
-                                                    client_x: self.cursor_position.unwrap().x,
-                                                    client_y: self.cursor_position.unwrap().y,
-                                                    movement_x: match self.previous_cursor_position
-                                                    {
-                                                        None => 0,
-                                                        Some(pos) => {
-                                                            self.cursor_position.unwrap().x as i32
-                                                                - pos.x as i32
-                                                        }
-                                                    },
-                                                    movement_y: match self.previous_cursor_position
-                                                    {
-                                                        None => 0,
-                                                        Some(pos) => {
-                                                            self.cursor_position.unwrap().y as i32
-                                                                - pos.y as i32
-                                                        }
-                                                    },
-                                                    buttons: self.mouse_button_status,
-                                                }
-                                                .into(),
-                                            );
-                                        }
+                let button_index = match button {
+                    MouseButton::Left => 1,
+                    MouseButton::Right => 2,
+                    MouseButton::Middle => 4,
+                    MouseButton::Back => 8,
+                    MouseButton::Forward => 16,
+                    _ => 0,
+                };
+
+                match state {
+                    ElementState::Pressed => {
+                        self.mouse_button_status |= button_index;
+
+                        // Handle pressed
+                        match self.event_handlers.get("mousedown") {
+                            None => (),
+                            Some(handlers) => {
+                                for func_ref in handlers {
+                                    if let Ok(func) = func_ref.borrow_back(env) {
+                                        let _ = func.call(
+                                            PointerEvent {
+                                                pointer_id: 1,
+                                                client_x: self.cursor_position.unwrap().x,
+                                                client_y: self.cursor_position.unwrap().y,
+                                                movement_x: match self.previous_cursor_position {
+                                                    None => 0,
+                                                    Some(pos) => {
+                                                        self.cursor_position.unwrap().x as i32
+                                                            - pos.x as i32
+                                                    }
+                                                },
+                                                movement_y: match self.previous_cursor_position {
+                                                    None => 0,
+                                                    Some(pos) => {
+                                                        self.cursor_position.unwrap().y as i32
+                                                            - pos.y as i32
+                                                    }
+                                                },
+                                                buttons: self.mouse_button_status,
+                                            }
+                                            .into(),
+                                        );
                                     }
                                 }
-                            };
+                            }
+                        };
 
-                            match self.event_handlers.get("pointerdown") {
-                                None => (),
-                                Some(handlers) => {
-                                    for func_ref in handlers {
-                                        if let Ok(func) = func_ref.borrow_back(env) {
-                                            let _ = func.call(
-                                                PointerEvent {
-                                                    pointer_id: 1,
-                                                    client_x: self.cursor_position.unwrap().x,
-                                                    client_y: self.cursor_position.unwrap().y,
-                                                    movement_x: match self.previous_cursor_position
-                                                    {
-                                                        None => 0,
-                                                        Some(pos) => {
-                                                            self.cursor_position.unwrap().x as i32
-                                                                - pos.x as i32
-                                                        }
-                                                    },
-                                                    movement_y: match self.previous_cursor_position
-                                                    {
-                                                        None => 0,
-                                                        Some(pos) => {
-                                                            self.cursor_position.unwrap().y as i32
-                                                                - pos.y as i32
-                                                        }
-                                                    },
-                                                    buttons: self.mouse_button_status,
-                                                }
-                                                .into(),
-                                            );
-                                        }
+                        match self.event_handlers.get("pointerdown") {
+                            None => (),
+                            Some(handlers) => {
+                                for func_ref in handlers {
+                                    if let Ok(func) = func_ref.borrow_back(env) {
+                                        let _ = func.call(
+                                            PointerEvent {
+                                                pointer_id: 1,
+                                                client_x: self.cursor_position.unwrap().x,
+                                                client_y: self.cursor_position.unwrap().y,
+                                                movement_x: match self.previous_cursor_position {
+                                                    None => 0,
+                                                    Some(pos) => {
+                                                        self.cursor_position.unwrap().x as i32
+                                                            - pos.x as i32
+                                                    }
+                                                },
+                                                movement_y: match self.previous_cursor_position {
+                                                    None => 0,
+                                                    Some(pos) => {
+                                                        self.cursor_position.unwrap().y as i32
+                                                            - pos.y as i32
+                                                    }
+                                                },
+                                                buttons: self.mouse_button_status,
+                                            }
+                                            .into(),
+                                        );
                                     }
                                 }
-                            };
-                        }
-                        ElementState::Released => {
-                            // TODO: Granularly identify mouse button
-                            self.mouse_button_status &= !1;
+                            }
+                        };
+                    }
+                    ElementState::Released => {
+                        self.mouse_button_status &= !button_index;
 
-                            // Handle click
-                            match self.event_handlers.get("click") {
-                                None => (),
-                                Some(handlers) => {
-                                    for func_ref in handlers {
-                                        if let Ok(func) = func_ref.borrow_back(env) {
-                                            let _ = func.call(
-                                                PointerEvent {
-                                                    pointer_id: 1,
-                                                    client_x: self.cursor_position.unwrap().x,
-                                                    client_y: self.cursor_position.unwrap().y,
-                                                    movement_x: match self.previous_cursor_position
-                                                    {
-                                                        None => 0,
-                                                        Some(pos) => {
-                                                            self.cursor_position.unwrap().x as i32
-                                                                - pos.x as i32
-                                                        }
-                                                    },
-                                                    movement_y: match self.previous_cursor_position
-                                                    {
-                                                        None => 0,
-                                                        Some(pos) => {
-                                                            self.cursor_position.unwrap().y as i32
-                                                                - pos.y as i32
-                                                        }
-                                                    },
-                                                    buttons: self.mouse_button_status,
-                                                }
-                                                .into(),
-                                            );
-                                        }
+                        // Handle click
+                        match self.event_handlers.get("click") {
+                            None => (),
+                            Some(handlers) => {
+                                for func_ref in handlers {
+                                    if let Ok(func) = func_ref.borrow_back(env) {
+                                        let _ = func.call(
+                                            PointerEvent {
+                                                pointer_id: 1,
+                                                client_x: self.cursor_position.unwrap().x,
+                                                client_y: self.cursor_position.unwrap().y,
+                                                movement_x: match self.previous_cursor_position {
+                                                    None => 0,
+                                                    Some(pos) => {
+                                                        self.cursor_position.unwrap().x as i32
+                                                            - pos.x as i32
+                                                    }
+                                                },
+                                                movement_y: match self.previous_cursor_position {
+                                                    None => 0,
+                                                    Some(pos) => {
+                                                        self.cursor_position.unwrap().y as i32
+                                                            - pos.y as i32
+                                                    }
+                                                },
+                                                buttons: self.mouse_button_status,
+                                            }
+                                            .into(),
+                                        );
                                     }
                                 }
-                            };
+                            }
+                        };
 
-                            // Handle release
-                            match self.event_handlers.get("mouseup") {
-                                None => (),
-                                Some(handlers) => {
-                                    for func_ref in handlers {
-                                        if let Ok(func) = func_ref.borrow_back(env) {
-                                            let _ = func.call(
-                                                PointerEvent {
-                                                    pointer_id: 1,
-                                                    client_x: self.cursor_position.unwrap().x,
-                                                    client_y: self.cursor_position.unwrap().y,
-                                                    movement_x: match self.previous_cursor_position
-                                                    {
-                                                        None => 0,
-                                                        Some(pos) => {
-                                                            self.cursor_position.unwrap().x as i32
-                                                                - pos.x as i32
-                                                        }
-                                                    },
-                                                    movement_y: match self.previous_cursor_position
-                                                    {
-                                                        None => 0,
-                                                        Some(pos) => {
-                                                            self.cursor_position.unwrap().y as i32
-                                                                - pos.y as i32
-                                                        }
-                                                    },
-                                                    buttons: self.mouse_button_status,
-                                                }
-                                                .into(),
-                                            );
-                                        }
+                        // Handle release
+                        match self.event_handlers.get("mouseup") {
+                            None => (),
+                            Some(handlers) => {
+                                for func_ref in handlers {
+                                    if let Ok(func) = func_ref.borrow_back(env) {
+                                        let _ = func.call(
+                                            PointerEvent {
+                                                pointer_id: 1,
+                                                client_x: self.cursor_position.unwrap().x,
+                                                client_y: self.cursor_position.unwrap().y,
+                                                movement_x: match self.previous_cursor_position {
+                                                    None => 0,
+                                                    Some(pos) => {
+                                                        self.cursor_position.unwrap().x as i32
+                                                            - pos.x as i32
+                                                    }
+                                                },
+                                                movement_y: match self.previous_cursor_position {
+                                                    None => 0,
+                                                    Some(pos) => {
+                                                        self.cursor_position.unwrap().y as i32
+                                                            - pos.y as i32
+                                                    }
+                                                },
+                                                buttons: self.mouse_button_status,
+                                            }
+                                            .into(),
+                                        );
                                     }
                                 }
-                            };
+                            }
+                        };
 
-                            match self.event_handlers.get("pointerup") {
-                                None => (),
-                                Some(handlers) => {
-                                    for func_ref in handlers {
-                                        if let Ok(func) = func_ref.borrow_back(env) {
-                                            let _ = func.call(
-                                                PointerEvent {
-                                                    pointer_id: 1,
-                                                    client_x: self.cursor_position.unwrap().x,
-                                                    client_y: self.cursor_position.unwrap().y,
-                                                    movement_x: match self.previous_cursor_position
-                                                    {
-                                                        None => 0,
-                                                        Some(pos) => {
-                                                            self.cursor_position.unwrap().x as i32
-                                                                - pos.x as i32
-                                                        }
-                                                    },
-                                                    movement_y: match self.previous_cursor_position
-                                                    {
-                                                        None => 0,
-                                                        Some(pos) => {
-                                                            self.cursor_position.unwrap().y as i32
-                                                                - pos.y as i32
-                                                        }
-                                                    },
-                                                    buttons: self.mouse_button_status,
-                                                }
-                                                .into(),
-                                            );
-                                        }
+                        match self.event_handlers.get("pointerup") {
+                            None => (),
+                            Some(handlers) => {
+                                for func_ref in handlers {
+                                    if let Ok(func) = func_ref.borrow_back(env) {
+                                        let _ = func.call(
+                                            PointerEvent {
+                                                pointer_id: 1,
+                                                client_x: self.cursor_position.unwrap().x,
+                                                client_y: self.cursor_position.unwrap().y,
+                                                movement_x: match self.previous_cursor_position {
+                                                    None => 0,
+                                                    Some(pos) => {
+                                                        self.cursor_position.unwrap().x as i32
+                                                            - pos.x as i32
+                                                    }
+                                                },
+                                                movement_y: match self.previous_cursor_position {
+                                                    None => 0,
+                                                    Some(pos) => {
+                                                        self.cursor_position.unwrap().y as i32
+                                                            - pos.y as i32
+                                                    }
+                                                },
+                                                buttons: self.mouse_button_status,
+                                            }
+                                            .into(),
+                                        );
                                     }
                                 }
-                            };
-                        }
-                    };
+                            }
+                        };
+                    }
                 };
             }
             WindowEvent::KeyboardInput {
