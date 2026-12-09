@@ -7,17 +7,18 @@ use napi::bindgen_prelude::{
     ClassInstance, Either3, Env, FunctionRef, JavaScriptClassExt, Reference,
 };
 use napi_derive::napi;
-use std::sync::Arc;
-use std::time::Duration;
-use std::{cell::RefCell, collections::HashMap};
-use winit::event::MouseScrollDelta::{LineDelta, PixelDelta};
-use winit::keyboard::{Key, PhysicalKey};
+use std::{cell::RefCell, collections::HashMap, sync::Arc, time::Duration};
 
 use winit::{
     application::ApplicationHandler,
     dpi::LogicalPosition,
-    event::*,
+    event::{
+        ElementState, MouseButton,
+        MouseScrollDelta::{LineDelta, PixelDelta},
+        WindowEvent,
+    },
     event_loop::{ActiveEventLoop, ControlFlow, EventLoop},
+    keyboard::{Key, PhysicalKey},
     platform::pump_events::{EventLoopExtPumpEvents, PumpStatus},
     window::{Window, WindowAttributes},
 };
