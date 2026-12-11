@@ -74,6 +74,6 @@ jobs:
       - name: Publish to npm
         run: |
           vpx napi prepublish -t npm --no-gh-release
-          vp pm publish
+          vp pm publish --no-git-checks
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
