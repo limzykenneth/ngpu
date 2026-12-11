@@ -10,8 +10,16 @@
     "napi",
     "wgpu"
   ],
+  "homepage": "https://github.com/limzykenneth/ngpu#readme",
+  "bugs": {
+    "url": "https://github.com/limzykenneth/ngpu/issues"
+  },
   "license": "MIT",
   "author": "Kenneth Lim <hello@limzykenneth.com>",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/limzykenneth/ngpu.git"
+  },
   "files": [
     "./dist/*"
   ],
@@ -19,6 +27,9 @@
   "exports": {
     ".": "./dist/main.mjs",
     "./types": "./dist/main.d.mts"
+  },
+  "publishConfig": {
+    "access": "public"
   },
   "dependencies": {},
   "devDependencies": {
@@ -29,6 +40,12 @@
     "pngjs": "^7.0.0",
     "vite-plus": "catalog:",
     "wgpu-matrix": "^3.4.2"
+  },
+  "optionalDependencies": {
+    "@limzykenneth/ngpu-darwin-arm64": "0.0.1",
+    "@limzykenneth/ngpu-linux-arm64-gnu": "0.0.1",
+    "@limzykenneth/ngpu-linux-x64-gnu": "0.0.1",
+    "@limzykenneth/ngpu-win32-x64-msvc": "0.0.1"
   },
   "napi": {
     "binaryName": "ngpu",
@@ -50,11 +67,5 @@
       "version": "26.13.1",
       "onFail": "download"
     }
-  },
-  "optionalDependencies": {
-    "@limzykenneth/ngpu-darwin-arm64": "0.0.1",
-    "@limzykenneth/ngpu-linux-arm64-gnu": "0.0.1",
-    "@limzykenneth/ngpu-linux-x64-gnu": "0.0.1",
-    "@limzykenneth/ngpu-win32-x64-msvc": "0.0.1"
   }
 }
