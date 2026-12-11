@@ -1,6 +1,6 @@
 {
   "name": "@limzykenneth/ngpu",
-  "version": "0.0.1",
+  "version": "0.0.2",
   "description": "An implementation of the WebGPU API for Node.js based on wgpu, winit, and NAPI-RS.",
   "keywords": [
     "3d",
