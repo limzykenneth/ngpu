@@ -1,5 +1,6 @@
 pub mod events;
 pub mod gpu;
+pub mod image;
 
 use events::*;
 use gpu::{GPU, device::GPUDevice, texture::GPUTexture};
