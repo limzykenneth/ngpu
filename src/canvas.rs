@@ -1,5 +1,5 @@
 use super::{Context, GPU, events::*};
-use image::codecs::png::PngEncoder;
+use image::codecs::{bmp::BmpEncoder, jpeg::JpegEncoder, png::PngEncoder, webp::WebPEncoder};
 use image::{ColorType, ImageEncoder};
 use napi::bindgen_prelude::{
     Buffer, ClassInstance, Either3, Env, FunctionRef, JavaScriptClassExt, PromiseRaw, Reference,
@@ -619,7 +619,11 @@ impl OffscreenCanvas {
     }
 
     #[napi(ts_return_type = "Promise<Buffer>")]
-    pub fn convert_to_blob<'env>(&self, env: &'env Env) -> napi::Result<PromiseRaw<'env, Buffer>> {
+    pub fn convert_to_blob<'env>(
+        &self,
+        env: &'env Env,
+        options: Option<ConvertToBlobOptions>,
+    ) -> napi::Result<PromiseRaw<'env, Buffer>> {
         let context = self.context.as_ref().unwrap().clone(*env).unwrap();
         let texture = context.texture.as_ref().unwrap().clone();
         let device = context.device.as_ref().unwrap().clone();
@@ -680,12 +684,53 @@ impl OffscreenCanvas {
             drop(mapped);
             buffer.unmap();
 
-            let mut png_bytes = Vec::new();
-            PngEncoder::new(&mut png_bytes)
-                .write_image(&pixels, w, h, ColorType::Rgba8.into())
-                .map_err(|e| napi::Error::from_reason(e.to_string()))?;
+            let mut image_bytes = Vec::new();
+            let options = options.unwrap_or(ConvertToBlobOptions {
+                image_type: "image/png".to_string(),
+                quality: 1.0,
+            });
 
-            Ok(Buffer::from(png_bytes))
+            match options.image_type.as_str() {
+                "image/jpeg" => {
+                    JpegEncoder::new_with_quality(
+                        &mut image_bytes,
+                        (options.quality * 100.0) as u8,
+                    )
+                    .write_image(&pixels, w, h, ColorType::Rgba8.into())
+                    .map_err(|e| napi::Error::from_reason(e.to_string()))?;
+                }
+                "image/webp" => {
+                    // NOTE: image-rs only support lossless WebP,
+                    //       quality options will be ignore
+                    WebPEncoder::new_lossless(&mut image_bytes)
+                        .write_image(&pixels, w, h, ColorType::Rgba8.into())
+                        .map_err(|e| napi::Error::from_reason(e.to_string()))?;
+                }
+                "image/bmp" => {
+                    BmpEncoder::new(&mut image_bytes)
+                        .write_image(&pixels, w, h, ColorType::Rgba8.into())
+                        .map_err(|e| napi::Error::from_reason(e.to_string()))?;
+                }
+                "image/png" => {
+                    PngEncoder::new(&mut image_bytes)
+                        .write_image(&pixels, w, h, ColorType::Rgba8.into())
+                        .map_err(|e| napi::Error::from_reason(e.to_string()))?;
+                }
+                _ => {
+                    PngEncoder::new(&mut image_bytes)
+                        .write_image(&pixels, w, h, ColorType::Rgba8.into())
+                        .map_err(|e| napi::Error::from_reason(e.to_string()))?;
+                }
+            };
+
+            Ok(Buffer::from(image_bytes))
         })
     }
+}
+
+#[napi(object)]
+pub struct ConvertToBlobOptions {
+    #[napi(js_name = "type")]
+    pub image_type: String,
+    pub quality: f64,
 }
