@@ -1,4 +1,9 @@
-import { GPU, Canvas as WebGPUCanvas, type Context } from "./build/index.js";
+import {
+  GPU,
+  Canvas as WebGPUCanvas,
+  OffscreenCanvas as WebGPUOffscreenCanvas,
+  type Context,
+} from "./build/index.js";
 
 export * from "./build/index.js";
 
@@ -67,6 +72,47 @@ export class Canvas {
 
   addEventListener(type: string, callback: () => void) {
     this.#webgpuCanvas.addEventListener(type, callback);
+  }
+
+  getBoundingClientRect() {
+    return {
+      x: 0,
+      y: 0,
+      width: this.width,
+      height: this.height,
+      top: 0,
+      left: 0,
+      right: this.width,
+      bottom: this.height,
+    };
+  }
+}
+
+export class OffscreenCanvas {
+  #webgpuCanvas: WebGPUOffscreenCanvas;
+  #context: Context | null = null;
+  width: number;
+  height: number;
+  readonly isP5WGPUCanvas = true;
+
+  constructor(dimension?: Dimension) {
+    this.#webgpuCanvas = new WebGPUOffscreenCanvas(dimension);
+    // TODO: get width and height info from Rust
+    this.width = dimension?.width ?? 800;
+    this.height = dimension?.height ?? 600;
+  }
+
+  getContext(context: string) {
+    this.#context = this.#webgpuCanvas.getWebgpuContext();
+    return this.#context;
+  }
+
+  // addEventListener(type: string, callback: () => void) {
+  //   this.#webgpuCanvas.addEventListener(type, callback);
+  // }
+
+  async convertToBlob() {
+    return this.#webgpuCanvas.convertToBlob();
   }
 
   getBoundingClientRect() {

@@ -1,4 +1,4 @@
-use super::Event;
+use super::canvas::Event;
 use napi_derive::napi;
 
 #[napi(object)]
