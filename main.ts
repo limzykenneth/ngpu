@@ -107,9 +107,9 @@ export class OffscreenCanvas {
     return this.#context;
   }
 
-  // addEventListener(type: string, callback: () => void) {
-  //   this.#webgpuCanvas.addEventListener(type, callback);
-  // }
+  addEventListener(type: string, callback: () => void) {
+    // this.#webgpuCanvas.addEventListener(type, callback);
+  }
 
   async convertToBlob() {
     return this.#webgpuCanvas.convertToBlob();
