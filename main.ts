@@ -88,14 +88,19 @@ export class Canvas {
   }
 }
 
+interface OffscreenCanvasOptions {
+  autoPoll: boolean;
+}
+
 export class OffscreenCanvas {
   #webgpuCanvas: WebGPUOffscreenCanvas;
   #context: Context | null = null;
+  #autoPoll: boolean;
   width: number;
   height: number;
   readonly isP5WGPUCanvas = true;
 
-  constructor(width: number, height: number) {
+  constructor(width: number, height: number, options: OffscreenCanvasOptions = { autoPoll: true }) {
     this.#webgpuCanvas = new WebGPUOffscreenCanvas({
       width,
       height,
@@ -103,11 +108,23 @@ export class OffscreenCanvas {
     // TODO: get width and height info from Rust
     this.width = width ?? 800;
     this.height = height ?? 600;
+    this.#autoPoll = options.autoPoll;
+    if (this.#autoPoll) {
+      this.poll();
+    }
   }
 
   getContext(context: string) {
     this.#context = this.#webgpuCanvas.getWebgpuContext();
     return this.#context;
+  }
+
+  poll() {
+    const result = gpu.pollAll(true);
+    if (this.#autoPoll) {
+      setImmediate(this.poll.bind(this));
+    }
+    return result;
   }
 
   addEventListener(type: string, callback: () => void) {

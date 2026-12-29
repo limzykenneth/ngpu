@@ -69,6 +69,11 @@ impl GPU {
         #[cfg(target_os = "macos")]
         return "bgra8unorm".to_string();
     }
+
+    #[napi]
+    pub fn poll_all(&self, force_wait: bool) -> bool {
+        self.instance.poll_all(force_wait)
+    }
 }
 
 #[napi(js_name = "GPUCommandEncoder")]

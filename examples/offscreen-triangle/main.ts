@@ -13,7 +13,7 @@ interface Navigator {
   gpu: GPU;
 }
 
-const canvas = new OffscreenCanvas(600, 400);
+const canvas = new OffscreenCanvas(600, 400, { autoPoll: false });
 const navigator = { gpu } as Navigator;
 
 async function createWebGPU({ navigator, canvas }: { navigator: Navigator; canvas: Canvas }) {
