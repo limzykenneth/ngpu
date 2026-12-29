@@ -95,11 +95,14 @@ export class OffscreenCanvas {
   height: number;
   readonly isP5WGPUCanvas = true;
 
-  constructor(dimension?: Dimension) {
-    this.#webgpuCanvas = new WebGPUOffscreenCanvas(dimension);
+  constructor(width: number, height: number) {
+    this.#webgpuCanvas = new WebGPUOffscreenCanvas({
+      width,
+      height,
+    });
     // TODO: get width and height info from Rust
-    this.width = dimension?.width ?? 800;
-    this.height = dimension?.height ?? 600;
+    this.width = width ?? 800;
+    this.height = height ?? 600;
   }
 
   getContext(context: string) {
