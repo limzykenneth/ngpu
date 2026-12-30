@@ -221,7 +221,7 @@ async function createWebGPU({ navigator, canvas }: { navigator: Navigator; canva
       0,
       transformationMatrix,
       transformationMatrix.byteOffset,
-      transformationMatrix.byteLength,
+      transformationMatrix.length,
     );
     renderPassDescriptor.colorAttachments[0].view = context.getCurrentTexture().createView();
 

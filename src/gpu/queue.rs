@@ -1,6 +1,6 @@
 use super::{GPUBuffer, GPUCommandBuffer, GPUExtent3D, GPUTexture};
 use napi::{
-    Either, Unknown,
+    Either, JsValue, Unknown,
     bindgen_prelude::{ArrayBuffer, Buffer, ClassInstance, Env, FromNapiValue, PromiseRaw},
 };
 use napi_derive::napi;
@@ -28,29 +28,22 @@ impl GPUQueue {
         data_offset: Option<u32>,
         size: Option<u32>,
     ) -> anyhow::Result<()> {
+        // dataOffset and size might be different units: they're normally bytes, but they count *elements* for TypedArrays
+        let element_size = data
+            .coerce_to_object()
+            .ok()
+            .and_then(|obj| obj.get::<u32>("BYTES_PER_ELEMENT").ok().flatten())
+            .unwrap_or(1) as usize;
+
         match Buffer::from_unknown(data) {
             Ok(buf) => {
-                let mut buf = buf.as_ref();
-                if data_offset != None {
-                    let data_offset = data_offset.unwrap_or(0) as usize;
-                    let data_offset_end =
-                        size.unwrap_or(buf.len() as u32 - data_offset as u32) as usize;
-                    buf = &buf[data_offset..data_offset_end];
-                }
-
+                let buf = slice_write_range(buf.as_ref(), element_size, data_offset, size);
                 self.0
                     .write_buffer(&buffer.buffer, buffer_offset as u64, buf)
             }
             Err(_) => match ArrayBuffer::from_unknown(data) {
                 Ok(buf) => {
-                    let mut buf = buf.as_ref();
-                    if data_offset != None {
-                        let data_offset = data_offset.unwrap_or(0) as usize;
-                        let data_offset_end =
-                            size.unwrap_or(buf.len() as u32 - data_offset as u32) as usize;
-                        buf = &buf[data_offset..data_offset_end];
-                    }
-
+                    let buf = slice_write_range(buf.as_ref(), 1, data_offset, size);
                     self.0
                         .write_buffer(&buffer.buffer, buffer_offset as u64, buf)
                 }
@@ -179,4 +172,18 @@ impl TryFrom<GPUTexelCopyBufferLayout> for wgpu::TexelCopyBufferLayout {
             rows_per_image: value.rows_per_image,
         })
     }
+}
+
+fn slice_write_range(
+    bytes: &[u8],
+    element_size: usize,
+    data_offset: Option<u32>,
+    size: Option<u32>,
+) -> &[u8] {
+    let start = data_offset.unwrap_or(0) as usize * element_size;
+    let end = match size {
+        Some(size) => start + size as usize * element_size,
+        None => bytes.len(),
+    };
+    &bytes[start..end]
 }
