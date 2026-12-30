@@ -431,8 +431,8 @@ impl GPURenderPassEncoder {
         let first_vertex = first_vertex.unwrap_or(0);
         let first_instance = first_instance.unwrap_or(0);
         let instance_count = instance_count.unwrap_or(1);
-        let vertices = first_vertex..vertex_count;
-        let instances = first_instance..instance_count;
+        let vertices = first_vertex..(first_vertex + vertex_count);
+        let instances = first_instance..(first_instance + instance_count);
 
         let render_pass = self.render_pass.as_mut().unwrap();
         render_pass.draw(vertices, instances);
